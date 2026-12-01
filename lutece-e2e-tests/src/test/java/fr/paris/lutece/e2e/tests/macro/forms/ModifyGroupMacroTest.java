@@ -28,7 +28,8 @@ import java.util.Map;
 /**
  * Brique macro : renommer un groupe.
  *
- * <p>Chemin reel : bouton « modifier » de la carte du groupe ({@code #btn-modify-group-D}), qui ouvre en iframe
+ * <p>Chemin reel : bouton « modifier » de la carte du groupe ({@code #btn-modify-group-D} ; depuis LUT-33722, lien de
+ * l'en-tete de la carte {@code #group-D}, {@code FormsNonRegSupport.actionUrl}), qui ouvre en iframe
  * l'url de son {@code data-lutece-load-content-url} ({@code view=modifyGroup&id_step=S&id_group=G}) : champ
  * {@code #group-title}, bouton {@code action_modifyGroup}. Effet prouve sur la liste des questions de l'etape :
  * la carte {@code #group-D} (meme id_display) porte le nouveau titre.</p>
@@ -51,9 +52,12 @@ public class ModifyGroupMacroTest extends MacroTest {
         Map<Integer, String> before = FormsNonRegSupport.groupsOfStep(ctx, group.stepId);
         Assertions.assertTrue(before.containsKey(group.id), "Le groupe " + group.id + " doit etre liste : " + before);
 
-        String url = ctx.page.locator("#btn-modify-group-" + group.id).getAttribute("data-lutece-load-content-url");
+        // bouton d'offcanvas #btn-modify-group-<id_display> jusqu'a forms 14144a46, lien de l'en-tete de la carte
+        // #group-<id_display> depuis LUT-33722 (la carte contient aussi les groupes enfants : en-tete seul)
+        String url = FormsNonRegSupport.actionUrl(ctx, "#btn-modify-group-" + group.id + ", #group-" + group.id + " > .card-header",
+            "view=modifyGroup", null, null);
         Assertions.assertNotNull(url, "Bouton de modification introuvable pour le groupe " + group.id);
-        FormsNonRegSupport.follow(ctx, url.replace("&amp;", "&"));
+        FormsNonRegSupport.follow(ctx, url);
         ctx.page.locator("#group-title").fill(title);
         ctx.page.locator("button[name='action_modifyGroup']").click();
         ctx.page.waitForLoadState();

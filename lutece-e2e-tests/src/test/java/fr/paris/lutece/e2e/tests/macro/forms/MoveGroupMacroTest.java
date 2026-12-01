@@ -29,7 +29,8 @@ import java.util.stream.Collectors;
  * Brique macro : deplacer un groupe dans un autre groupe de la meme etape (groupes imbriques).
  *
  * <p>Chemin reel : bouton « Deplacer » de la carte du groupe ({@code #btn-move-<id_display>}, la question utilisant
- * {@code #btn-move-comp-<id_display>}, releve du 2026-11-10), qui ouvre en iframe l'assistant
+ * {@code #btn-move-comp-<id_display>}, releve du 2026-11-10 ; depuis LUT-33722, lien de l'en-tete de la carte,
+ * {@code FormsNonRegSupport.actionUrl}), qui ouvre en iframe l'assistant
  * {@code view=moveComposite&id_step=S&id_display=D} (form {@code #move_composite}) : etape ({@code validateStep}),
  * parent ({@code select[name=id_parent]} = id_display du groupe d'arrivee, {@code validateGroup}), position
  * ({@code displayOrder}) puis {@code action_moveComposite}. Effet prouve par {@link FormsNonRegSupport#compositesOfStep} :
@@ -62,11 +63,9 @@ public class MoveGroupMacroTest extends MacroTest {
         Map<Integer, Integer> parentsBefore = FormsNonRegSupport.compositesOfStep(ctx, group.stepId).stream()
             .collect(Collectors.toMap(FormsNonRegSupport.Composite::display, FormsNonRegSupport.Composite::parent));
 
-        Locator move = ctx.page.locator("#btn-move-" + group.id);
-        Assertions.assertEquals(1, move.count(), "Bouton de deplacement du groupe '" + group.title + "' attendu");
-        String url = move.getAttribute("data-lutece-load-content-url");
-        Assertions.assertNotNull(url, "Le bouton de deplacement du groupe doit porter l'url de l'assistant");
-        FormsNonRegSupport.follow(ctx, url.replace("&amp;", "&"));
+        String url = FormsNonRegSupport.actionUrl(ctx, null, "view=moveComposite", "id_display", group.id);
+        Assertions.assertNotNull(url, "Bouton de deplacement du groupe '" + group.title + "' attendu");
+        FormsNonRegSupport.follow(ctx, url);
 
         Locator wizard = ctx.page.locator(WIZARD + ":has(input[name='id_display'][value='" + group.id + "'])");
         Assertions.assertEquals(1, wizard.count(), "L'assistant de deplacement du groupe '" + group.title + "' doit etre affiche");

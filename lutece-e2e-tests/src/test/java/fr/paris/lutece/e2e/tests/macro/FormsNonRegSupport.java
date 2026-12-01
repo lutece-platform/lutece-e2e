@@ -43,16 +43,35 @@ public final class FormsNonRegSupport {
         + ".map(s => (s.innerText || s.textContent || '').replace(/\\s+/g, ' ').trim()).filter(t => t.length > 0)";
 
     /**
+     * Titre de la carte {@code #step_<id>} de la liste des etapes (manage_steps.html), badges compris : le {@code h3}
+     * jusqu'a forms 14144a46 ; depuis LUT-33722 (forms {@code develop} du 2026-11-25), le {@code div} qui porte le
+     * lien {@code .fb-step-title} et les {@code @tag} « Initiale » / « Finale ».
+     */
+    static String stepTitleBox(int stepId) {
+        return "#step_" + stepId + " h3, #step_" + stepId + " div:has(> .fb-step-title)";
+    }
+
+    /**
+     * Marqueur de la liste des etapes du formulaire : le champ {@code id_form} de l'import d'etape, formulaire
+     * {@code #importJsonModal} jusqu'a forms 14144a46, modale {@code #importJsonModal} depuis LUT-33722.
+     */
+    public static String stepsScreenMarker(int formId) {
+        return "#importJsonModal input[name='id_form'][value='" + formId + "']";
+    }
+
+    /**
      * Badges exacts (« Initiale », « Finale ») de l'etape dans la liste des etapes du formulaire. Le badge est
-     * un {@code @tag} rendu dans le titre {@code h3} de la carte {@code #step_<id>} (manage_steps.html).
+     * un {@code @tag} rendu dans le titre de la carte {@code #step_<id>} ({@link #stepTitleBox}).
      */
     public static Set<String> stepBadges(FormsContext ctx, int stepId) {
         MacroSupport.navigate(ctx, MacroSupport.FORMS + "ManageSteps.jsp?view=manageSteps&id_form=" + ctx.formId);
         Locator card = ctx.page.locator("#step_" + stepId);
         Assertions.assertTrue(card.count() == 1 && card.isVisible(),
             "La carte #step_" + stepId + " doit etre presente dans la liste des etapes du formulaire " + ctx.formId);
+        Locator title = ctx.page.locator(stepTitleBox(stepId));
+        Assertions.assertTrue(title.count() >= 1, "Titre de la carte #step_" + stepId + " attendu");
         @SuppressWarnings("unchecked")
-        List<String> texts = (List<String>) card.locator("h3").first().evaluate(BADGES_JS);
+        List<String> texts = (List<String>) title.first().evaluate(BADGES_JS);
         return new LinkedHashSet<>(texts);
     }
 
@@ -179,8 +198,9 @@ public final class FormsNonRegSupport {
 
     /**
      * Etapes du formulaire courant : id -> titre, lus sur les cartes {@code #step_<id>} de la liste des etapes
-     * (manage_steps.html). Le titre est le texte du {@code h3} hors badges (noeud texte direct). Marqueur d'ecran :
-     * le formulaire d'import d'etape {@code #importJsonModal} porteur de {@code id_form}.
+     * (manage_steps.html). Le titre est le texte du {@code h3} hors badges (noeud texte direct), ou depuis LUT-33722
+     * celui du lien {@code .fb-step-title}. Marqueur d'ecran : l'import d'etape {@code #importJsonModal} porteur de
+     * {@code id_form} ({@link #stepsScreenMarker}).
      */
     public static Map<Integer, String> stepsOfForm(FormsContext ctx) {
         return stepsOfForm(ctx, ctx.formId);
@@ -189,13 +209,12 @@ public final class FormsNonRegSupport {
     /** Variante de {@link #stepsOfForm(FormsContext)} pour un autre formulaire (copie, import). */
     public static Map<Integer, String> stepsOfForm(FormsContext ctx, int formId) {
         MacroSupport.navigate(ctx, MacroSupport.FORMS + "ManageSteps.jsp?view=manageSteps&id_form=" + formId);
-        Assertions.assertEquals(1,
-            ctx.page.locator("form#importJsonModal input[name='id_form'][value='" + formId + "']").count(),
+        Assertions.assertEquals(1, ctx.page.locator(stepsScreenMarker(formId)).count(),
             "La liste des etapes du formulaire " + formId + " doit etre affichee");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> cards = (List<Map<String, Object>>) ctx.page.evaluate(
             "() => [...document.querySelectorAll('[id^=\"step_\"]')].filter(c => /^step_[0-9]+$/.test(c.id)).map(c => {"
-                + "  const h = c.querySelector('h3');"
+                + "  const h = c.querySelector('.fb-step-title') || c.querySelector('h3');"
                 + "  const k = h ? h.cloneNode(true) : null;"
                 + "  if (k) { k.querySelectorAll('.badge').forEach(b => b.remove()); }"
                 + "  return { id: c.id, title: k ? (k.textContent || '').replace(/\\s+/g, ' ').trim() : '' }; })");
@@ -229,13 +248,94 @@ public final class FormsNonRegSupport {
      * ({@code h4} portant {@code .searchable}) et les cartes de groupe ; l'appartenance a un groupe vient de
      * {@code own_display_id_parent}. Un contenu manquant ou en trop reste un echec. Marqueur d'ecran : le champ cache
      * {@code id_step} de l'etape.
+     *
+     * <p>Depuis LUT-33722 (forms {@code develop} du 2026-11-25, image p30 du 2026-11-26), le gabarit n'emet plus ces
+     * champs caches et imbrique proprement : {@code #question-list > li}, question = {@code li[data-url=...id_question=N]}
+     * (titre {@code .searchable}, icone du type, id d'affichage dans {@code #question-actions-<id_display>}), groupe =
+     * {@code li > .card-question#group-<id_display>} (titre {@code .card-header h3}, id dans le lien
+     * {@code view=modifyGroup&id_group=N}) dont les enfants sont dans {@code .card-body > ul > li}. Le parent vient alors
+     * de l'imbrication ; les indicateurs de condition et de validation sont les boutons {@code .btn-outline-secondary}
+     * vers {@code manageConditionControl} et {@code control_type=VALIDATION}. Les deux gabarits sont lus : l'ancien tant
+     * qu'un champ {@code own_display_id_composite} est present (banc forms 4.1.0-SNAPSHOT 14144a46).</p>
      */
     public static List<Composite> compositesOfStep(FormsContext ctx, int stepId) {
         MacroSupport.navigate(ctx, MacroSupport.FORMS + "ManageQuestions.jsp?view=manageQuestions&id_step=" + stepId);
         Assertions.assertTrue(ctx.page.locator("form input[name='id_step'][value='" + stepId + "']").count() >= 1,
             "La liste des questions de l'etape " + stepId + " doit etre affichee");
+        boolean ancienGabarit = ctx.page.locator("input[name='own_display_id_composite']").count() > 0;
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) ctx.page.evaluate(
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) ctx.page.evaluate(ancienGabarit ? COMPOSITES_ANCIEN_GABARIT_JS
+            : COMPOSITES_GABARIT_IMBRIQUE_JS);
+        List<Composite> result = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> contents = (List<Map<String, Object>>) row.get("contents");
+            Assertions.assertEquals(1, contents.size(), "Composant de l'etape " + stepId + " sans contenu unique : " + row);
+            Map<String, Object> content = contents.get(0);
+            boolean group = "G".equals(content.get("kind"));
+            String url = (String) row.get("url");
+            Integer id = intParam(url, "id_question");
+            if (id == null && group) {
+                id = intParam(url, "id_group");
+            }
+            Assertions.assertTrue(id != null && row.get("display") != null && row.get("parent") != null,
+                "Composant de l'etape " + stepId + " sans id_question ni id d'affichage : " + row);
+            if (group) {
+                Assertions.assertEquals("group-" + row.get("display"), content.get("card"), "Carte de groupe mal appariee : " + row);
+            }
+            result.add(new Composite(group, id, Integer.parseInt((String) row.get("display")),
+                Integer.parseInt((String) row.get("parent")), (String) content.get("title"),
+                group ? "" : (String) content.get("icon"), Boolean.TRUE.equals(row.get("conditional")),
+                Boolean.TRUE.equals(row.get("validated"))));
+        }
+        return result;
+    }
+
+    /**
+     * Lecture du gabarit imbrique (LUT-33722, {@link #compositesOfStep}) : parcours de {@code #question-list} en
+     * profondeur, dans l'ordre d'affichage. Un {@code li} qui n'est ni une question ni un groupe donne une ligne sans
+     * contenu, donc un echec. {@code url} porte l'id : {@code data-url} d'une question, lien {@code modifyGroup} d'un
+     * groupe.
+     */
+    private static final String COMPOSITES_GABARIT_IMBRIQUE_JS = """
+        () => {
+          const n = e => ((e && e.textContent) || '').replace(/\\s+/g, ' ').trim();
+          const display = href => { const m = /[?&]id_display=([0-9]+)/.exec(href || ''); return m ? m[1] : null; };
+          const rows = [];
+          const walk = (ul, parent) => {
+            for (const li of ul.querySelectorAll(':scope > li')) {
+              const card = li.querySelector(":scope > .card-question[id^='group-']");
+              if (card) {
+                const header = card.querySelector(':scope > .card-header');
+                const edit = header ? header.querySelector("a[href*='view=modifyGroup']") : null;
+                const id = card.id.substring('group-'.length);
+                rows.push({ display: id, parent, url: edit ? edit.getAttribute('href') : null,
+                  contents: [{ kind: 'G', title: n(header && header.querySelector('h3')), card: card.id }] });
+                const inner = card.querySelector(':scope > .card-body > ul');
+                if (inner) { walk(inner, id); }
+              } else if (li.hasAttribute('data-url')) {
+                const actions = li.querySelector("button[id^='question-actions-']");
+                const move = li.querySelector("a[href*='id_display=']");
+                const title = li.querySelector('.searchable');
+                const icon = title && title.parentElement ? title.parentElement.querySelector(':scope > i') : null;
+                rows.push({ display: actions ? actions.id.substring('question-actions-'.length)
+                    : (move ? display(move.getAttribute('href')) : null), parent, url: li.getAttribute('data-url'),
+                  contents: title ? [{ kind: 'Q', title: n(title),
+                    icon: [...(icon ? icon.classList : [])].filter(c => c.startsWith('ti-')).join(' ') }] : [],
+                  conditional: !!li.querySelector("a.btn-outline-secondary[href*='view=manageConditionControl']"),
+                  validated: !!li.querySelector("a.btn-outline-secondary[href*='control_type=VALIDATION']") });
+              } else {
+                rows.push({ display: null, parent, url: null, contents: [], html: li.outerHTML.substring(0, 200) });
+              }
+            }
+          };
+          const list = document.querySelector('#question-list');
+          if (list) { walk(list, '0'); }
+          return rows;
+        }""";
+
+    /** Lecture de l'ancien gabarit a champs caches ({@link #compositesOfStep}). */
+    private static final String COMPOSITES_ANCIEN_GABARIT_JS =
             "() => { const n = e => ((e && e.textContent) || '').replace(/\\s+/g, ' ').trim(); const rows = [];"
                 + " for (const e of document.querySelectorAll(\"input[name='own_display_id_composite'],"
                 + "   h4:has(.searchable), .card-question[id^='group-']\")) {"
@@ -252,27 +352,7 @@ public final class FormsNonRegSupport {
                 + " for (const r of rows) {"
                 + "  r.conditional = !!document.querySelector(\"a.btn-outline-secondary[href='#cond-\" + r.display + \"']\");"
                 + "  r.validated = !!document.querySelector(\"a.btn-outline-secondary[href='#validate-\" + r.display + \"']\"); }"
-                + " return rows; }");
-        List<Composite> result = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> contents = (List<Map<String, Object>>) row.get("contents");
-            Assertions.assertEquals(1, contents.size(), "Composant de l'etape " + stepId + " sans contenu unique : " + row);
-            Map<String, Object> content = contents.get(0);
-            Integer id = intParam((String) row.get("url"), "id_question");
-            Assertions.assertTrue(id != null && row.get("display") != null && row.get("parent") != null,
-                "Composant de l'etape " + stepId + " sans id_question ni id d'affichage : " + row);
-            boolean group = "G".equals(content.get("kind"));
-            if (group) {
-                Assertions.assertEquals("group-" + row.get("display"), content.get("card"), "Carte de groupe mal appariee : " + row);
-            }
-            result.add(new Composite(group, id, Integer.parseInt((String) row.get("display")),
-                Integer.parseInt((String) row.get("parent")), (String) content.get("title"),
-                group ? "" : (String) content.get("icon"), Boolean.TRUE.equals(row.get("conditional")),
-                Boolean.TRUE.equals(row.get("validated"))));
-        }
-        return result;
-    }
+                + " return rows; }";
 
     /** Questions de l'etape : id -> titre, ordre d'affichage, groupes exclus ({@link #compositesOfStep}). */
     public static Map<Integer, String> questionsOfStep(FormsContext ctx, int stepId) {
@@ -318,6 +398,49 @@ public final class FormsNonRegSupport {
     }
 
     /**
+     * Fonction JS {@code u(e)} : url de l'action portee par l'element, quel que soit le gabarit. Jusqu'a forms
+     * 14144a46, les ecrans ouvraient un offcanvas ({@code data-lutece-load-content-url}) ; depuis LUT-33722
+     * (forms {@code develop} du 2026-11-25), une modale ({@code data-option-modal-url}) ou un simple lien
+     * ({@code href}). L'url, elle, est restee la meme.
+     */
+    private static final String ACTION_URL_JS =
+        "const u = e => e.getAttribute('data-lutece-load-content-url') || e.getAttribute('data-option-modal-url')"
+            + " || e.getAttribute('href');";
+
+    /** Selecteur des elements qui portent une action dont l'url contient {@code marker} ({@link #ACTION_URL_JS}). */
+    private static String actionSelector(String marker) {
+        return "[data-lutece-load-content-url*='" + marker + "'], [data-option-modal-url*='" + marker + "'], a[href*='"
+            + marker + "']";
+    }
+
+    /**
+     * Url de l'action d'ecran dont l'url contient {@code marker} et dont le parametre {@code key} vaut {@code id}
+     * (comparaison stricte), quel que soit le gabarit ({@link #ACTION_URL_JS}) : bouton d'offcanvas, bouton de modale
+     * ou lien. {@code scope} (selecteur CSS, null = toute la page) restreint la recherche aux elements qu'il designe et
+     * a leurs descendants ; {@code key} null accepte toute url du perimetre. Null si aucune ; echec si plusieurs urls
+     * distinctes. Les {@code &amp;} sont decodes.
+     */
+    public static String actionUrl(FormsContext ctx, String scope, String marker, String key, Integer id) {
+        @SuppressWarnings("unchecked")
+        List<String> urls = (List<String>) ctx.page.evaluate(
+            "([scope, sel]) => { " + ACTION_URL_JS + " const found = [];"
+                + " for (const root of (scope ? [...document.querySelectorAll(scope)] : [document])) {"
+                + "  if (root.matches && root.matches(sel)) { found.push(u(root)); }"
+                + "  root.querySelectorAll(sel).forEach(e => found.push(u(e))); }"
+                + " return found; }", Arrays.asList(scope, actionSelector(marker)));
+        List<String> matching = new ArrayList<>();
+        for (String url : urls) {
+            String decoded = url == null ? null : url.replace("&amp;", "&");
+            if (decoded != null && (key == null || Integer.valueOf(id).equals(intParam(decoded, key))) && !matching.contains(decoded)) {
+                matching.add(decoded);
+            }
+        }
+        Assertions.assertTrue(matching.size() <= 1, "Plusieurs actions " + marker + (key == null ? "" : " pour " + key + "=" + id)
+            + (scope == null ? "" : " dans " + scope) + " : " + matching);
+        return matching.isEmpty() ? null : matching.get(0);
+    }
+
+    /**
      * Valeurs de liste de la question : id_field -> libelle « titre > valeur », lus sur la carte
      * {@code #manage-field-options} de l'ecran de modification de la question (entries/all_entry_commons.html) :
      * l'id par parametre strict sur l'url de l'offcanvas {@code view=modifyField}, le libelle sur l'attribut
@@ -331,11 +454,11 @@ public final class FormsNonRegSupport {
             "La question " + question.id + " doit afficher sa liste de reponses (#manage-field-options)");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ctx.page.evaluate(
-            "() => [...document.querySelectorAll('#manage-field-options li')].map(li => {"
-                + "  const a = li.querySelector(\"[data-lutece-load-content-url*='view=modifyField']\");"
+            "() => { " + ACTION_URL_JS + " return [...document.querySelectorAll('#manage-field-options li')].map(li => {"
+                + "  const a = li.querySelector(\"" + actionSelector("view=modifyField") + "\");"
                 + "  const s = li.querySelector('span[title]');"
-                + "  return { url: a ? a.getAttribute('data-lutece-load-content-url') : null,"
-                + "           label: s ? s.getAttribute('title').replace(/\\s+/g, ' ').trim() : '' }; })");
+                + "  return { url: a ? u(a) : null,"
+                + "           label: s ? s.getAttribute('title').replace(/\\s+/g, ' ').trim() : '' }; }); }");
         Map<Integer, String> result = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
             Integer id = intParam((String) row.get("url"), "id_field");
@@ -346,24 +469,31 @@ public final class FormsNonRegSupport {
     }
 
     /**
-     * Categories de formulaire : id -> texte de la ligne (« Code : C - Nom : N »), lus sur la liste
-     * {@code ManageFormsCategories.jsp} (id par parametre strict sur l'url de l'offcanvas {@code view=modifyCategory}).
+     * Categories de formulaire : id -> texte de la ligne (textes {@code .searchable} de la ligne joints par « - » :
+     * « Code : C - Nom : N » jusqu'a forms 14144a46, « N - C » depuis LUT-33722), lus sur la liste
+     * {@code ManageFormsCategories.jsp} (id par parametre strict sur l'url de l'action {@code view=modifyCategory},
+     * {@link #ACTION_URL_JS} ; depuis LUT-33722 la ligne porte deux liens vers cette action). Marqueur d'ecran : le
+     * filtre ({@code search_forms}, puis {@code search_categories} affiche seulement si la liste n'est pas vide) ou le
+     * bouton d'ajout.
      */
     public static Map<Integer, String> formCategories(FormsContext ctx) {
         MacroSupport.navigate(ctx, MacroSupport.FORMS + "ManageFormsCategories.jsp?view=manageCategories");
-        Assertions.assertEquals(1, ctx.page.locator("input[name='search_forms']").count(),
+        Assertions.assertTrue(ctx.page.locator("input[name='search_forms'], input[name='search_categories'], "
+                + "a[href*='ManageFormsCategories.jsp?view=createCategory']").count() >= 1,
             "La liste des categories de formulaire doit etre affichee");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ctx.page.evaluate(
-            "() => [...document.querySelectorAll(\"[data-lutece-load-content-url*='view=modifyCategory']\")].map(a => {"
-                + "  const li = a.closest('li') || a.parentElement;"
-                + "  const s = li.querySelector('.searchable');"
-                + "  return { url: a.getAttribute('data-lutece-load-content-url'),"
-                + "           label: s ? (s.textContent || '').replace(/\\s+/g, ' ').trim() : '' }; })");
+            "() => { " + ACTION_URL_JS + " return [...document.querySelectorAll(\"" + actionSelector("view=modifyCategory")
+                + "\")].map(a => {"
+                + "  const li = a.closest(\"li, [id^='category_']\") || a.parentElement;"
+                + "  const label = [...li.querySelectorAll('.searchable')].map(s => (s.textContent || '').replace(/\\s+/g, ' ').trim());"
+                + "  return { url: u(a), label: label.join(' - ') }; }); }");
         Map<Integer, String> result = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
-            Integer id = intParam((String) row.get("url"), "id_category");
+            Integer id = intParam(((String) row.get("url")).replace("&amp;", "&"), "id_category");
             Assertions.assertNotNull(id, "Categorie sans id_category : " + row);
+            Assertions.assertTrue(!result.containsKey(id) || result.get(id).equals(row.get("label")),
+                "Deux lignes pour la categorie " + id + " : " + result.get(id) + " / " + row.get("label"));
             result.put(id, (String) row.get("label"));
         }
         return result;
@@ -431,13 +561,13 @@ public final class FormsNonRegSupport {
         Assertions.assertEquals(1, type.count(), "La fiche de la question " + questionId + " doit afficher son type");
         @SuppressWarnings("unchecked")
         Map<String, Object> read = (Map<String, Object>) ctx.page.evaluate(
-            "() => { const n = t => (t || '').replace(/\\s+/g, ' ').trim(); const m = document.querySelector('#mandatory');"
+            "() => { " + ACTION_URL_JS + " const n = t => (t || '').replace(/\\s+/g, ' ').trim(); const m = document.querySelector('#mandatory');"
                 + " const box = document.querySelector('#manage-field-options'); let values = null; const fields = {};"
                 + " if (box) { const ul = box.querySelector('ul.list-group');"
                 + "  if (ul) { values = [...ul.querySelectorAll('li')].map(li => {"
                 + "    const s = li.querySelector('span[title]'); const label = s ? n(s.getAttribute('title')) : '';"
-                + "    const a = li.querySelector(\"[data-lutece-load-content-url*='view=modifyField']\");"
-                + "    if (a) { fields[a.getAttribute('data-lutece-load-content-url')] = label; }"
+                + "    const a = li.querySelector(\"" + actionSelector("view=modifyField") + "\");"
+                + "    if (a) { fields[u(a)] = label; }"
                 + "    return label + (li.querySelector('.badge .ti-check') ? ' *' : ''); });"
                 + "  } else { const r = document.querySelector(\"select[name='select_ref_list']\");"
                 + "   values = ['ref:' + (r && r.selectedIndex >= 0 ? n(r.options[r.selectedIndex].text) : '?')]; } }"
@@ -590,7 +720,7 @@ public final class FormsNonRegSupport {
         Map<Integer, Set<String>> badges = new HashMap<>();
         for (int stepId : order) {
             @SuppressWarnings("unchecked")
-            List<String> texts = (List<String>) ctx.page.locator("#step_" + stepId + " h3").first().evaluate(BADGES_JS);
+            List<String> texts = (List<String>) ctx.page.locator(stepTitleBox(stepId)).first().evaluate(BADGES_JS);
             badges.put(stepId, new TreeSet<>(texts));
         }
         FormGraph graph = formGraph(ctx, formId);
@@ -720,43 +850,66 @@ public final class FormsNonRegSupport {
         MacroSupport.navigate(ctx, href.startsWith("/") ? href : "/" + href);
     }
 
+    /**
+     * Texte qui nomme la reponse affichee sur l'ecran de detail ({@code view_form_response.html}) : fil d'Ariane
+     * {@code .breadcrumb} (« ... n° 12 ») jusqu'a forms 14144a46 ; titre de page {@code #page-header .page-title}
+     * (« Detail de la reponse n° 12 ») depuis LUT-33722, qui a retire le fil d'Ariane. Le fil d'Ariane prime quand il existe.
+     */
+    public static String responseDetailHeading(FormsContext ctx) {
+        Locator heading = ctx.page.locator(".breadcrumb");
+        if (heading.count() == 0) {
+            heading = ctx.page.locator("#page-header .page-title");
+        }
+        Assertions.assertEquals(1, heading.count(), "Fil d'Ariane ou titre de page attendu sur le detail de la reponse (url "
+            + ctx.page.url() + ")");
+        return heading.innerText().replaceAll("\\s+", " ");
+    }
+
     /** Ecran de gestion des usagers front-office MyLutece (module database). */
     public static final String MYLUTECE_DB = "/jsp/admin/plugins/mylutece/modules/database/";
 
+    /** Liens de suppression d'un usager MyLutece : {@code RemoveUser.jsp} jusqu'a la 7.0, {@code view=confirmRemoveUser} en 7.1. */
+    public static final String FRONT_USER_REMOVE_LINKS = "a[href*='RemoveUser.jsp'], a[href*='view=confirmRemoveUser']";
+
     /**
      * Id MyLutece de l'usager front-office {@code login}, lu dans la liste des usagers apres recherche par login
-     * (offcanvas « Rechercher » de l'ecran, lien « Supprimer l'utilisateur » de la ligne). -1 si absent.
+     * (panneau « Rechercher » de l'ecran, lien « Supprimer l'utilisateur » de la ligne). -1 si absent.
+     *
+     * <p>Deux gabarits : offcanvas {@code #offcanvasSearch} et lien {@code RemoveUser.jsp} jusqu'a
+     * module-mylutece-database 7.0 ; modale {@code #searchUsersModal} et lien {@code ManageUsers.jsp?view=confirmRemoveUser}
+     * en 7.1.0-SNAPSHOT (image p30 du 2026-11-26), ou le compteur n'est plus affiche sous 11 lignes.</p>
      *
      * <p>L'absence est prouvee par l'ecran, pas par un lien introuvable (revue adversariale du 2026-10-30, constat 7) :
-     * apres la recherche, le champ {@code search_login} garde le login cherche et la liste affiche son compteur
-     * {@code .paginator-item-count} ; un compteur a 0 s'accompagne de l'etat vide {@code .empty} (releve du
-     * 2026-11-04). Une page d'erreur ou de connexion fait donc echouer la lecture au lieu de passer pour « absent ».</p>
+     * apres la recherche, le champ {@code search_login} du panneau garde le login cherche, et la liste affiche soit
+     * l'etat vide {@code .empty}, soit d'autres usagers (la recherche par login n'est pas exacte). Une page d'erreur
+     * ou de connexion fait donc echouer la lecture au lieu de passer pour « absent ». La ligne de l'usager est
+     * l'ancetre du lien de suppression qui ne contient que ce lien, et son texte doit porter le login exact.</p>
      */
     public static int frontUserId(FormsContext ctx, String login) {
         MacroSupport.navigate(ctx, MYLUTECE_DB + "ManageUsers.jsp?plugin_name=mylutece-database");
-        // Le formulaire de recherche est dans l'offcanvas « Rechercher » (#offcanvasSearch).
-        ctx.page.locator("a[href='#offcanvasSearch']").click();
-        Locator search = ctx.page.locator("#offcanvasSearch input[name='search_login']");
+        String panel = "#offcanvasSearch, #searchUsersModal";
+        ctx.page.locator("a[href='#offcanvasSearch'], [data-bs-target='#searchUsersModal']").first().click();
+        Locator search = ctx.page.locator(panel).locator("input[name='search_login']");
         search.waitFor();
         search.fill(login);
-        ctx.page.locator("#offcanvasSearch button[name='search_is_search']").click();
+        ctx.page.locator(panel).locator("button[name='search_is_search']").click();
         ctx.page.waitForLoadState();
-        Assertions.assertEquals(login, ctx.page.locator("#offcanvasSearch input[name='search_login']").inputValue(),
+        Assertions.assertEquals(login, ctx.page.locator(panel).locator("input[name='search_login']").inputValue(),
             "La liste des usagers doit etre filtree sur le login cherche (url " + ctx.page.url() + ")");
-        Locator counter = ctx.page.locator(".paginator-item-count");
-        Assertions.assertEquals(1, counter.count(), "La liste des usagers doit afficher son compteur (url " + ctx.page.url() + ")");
-        String count = counter.innerText().trim();
-        Assertions.assertTrue(count.matches("\\d+"), "Compteur d'usagers illisible : '" + count + "'");
-        Object href = ctx.page.evaluate("login => { const a = [...document.querySelectorAll(\"a[href*='RemoveUser.jsp']\")]"
-            + ".find(x => { const row = x.closest('tr, li, .card, .list-group-item'); return row && row.innerText.split(/\\s+/).includes(login); });"
-            + " return a ? a.getAttribute('href') : null; }", login);
-        if (href == null) {
-            Assertions.assertTrue(!"0".equals(count) || ctx.page.locator(".empty").count() >= 1,
-                "Liste vide sans etat vide affiche (url " + ctx.page.url() + ")");
+        @SuppressWarnings("unchecked")
+        List<String> hrefs = (List<String>) ctx.page.evaluate("([login, sel]) => { const found = new Set();"
+            + " for (const a of document.querySelectorAll(sel)) {"
+            + "  for (let e = a.parentElement; e && e.querySelectorAll(sel).length === 1; e = e.parentElement) {"
+            + "   if (e.innerText.split(/\\s+/).includes(login)) { found.add(a.getAttribute('href')); break; } } }"
+            + " return [...found]; }", List.of(login, FRONT_USER_REMOVE_LINKS));
+        Assertions.assertTrue(hrefs.size() <= 1, "Plusieurs lignes d'usager pour le login " + login + " : " + hrefs);
+        if (hrefs.isEmpty()) {
+            Assertions.assertTrue(ctx.page.locator(".empty").count() >= 1 || ctx.page.locator(FRONT_USER_REMOVE_LINKS).count() >= 1,
+                "Ni etat vide ni liste d'usagers apres la recherche (url " + ctx.page.url() + ")");
             return -1;
         }
-        Integer id = intParam((String) href, "mylutece_database_user_id");
-        Assertions.assertNotNull(id, "Lien de suppression sans mylutece_database_user_id : " + href);
+        Integer id = intParam(hrefs.get(0), "mylutece_database_user_id");
+        Assertions.assertNotNull(id, "Lien de suppression sans mylutece_database_user_id : " + hrefs.get(0));
         return id;
     }
 

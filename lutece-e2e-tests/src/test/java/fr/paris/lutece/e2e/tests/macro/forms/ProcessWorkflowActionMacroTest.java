@@ -102,19 +102,25 @@ public class ProcessWorkflowActionMacroTest extends MacroTest {
 
     private static final long POLL_TIMEOUT_MS = 120_000;
 
-    /** Ecran de detail de la reponse : bloc {@code #form-response-details} et fil d'Ariane « n° <id> ». */
+    /** Ecran de detail de la reponse : bloc {@code #form-response-details} et fil d'Ariane ou titre de page « n° <id> ». */
     private static void assertOnDetail(FormsContext ctx, int response) {
         Assertions.assertEquals(1, ctx.page.locator("#form-response-details").count(),
             "Le detail de la reponse " + response + " doit etre affiche (url " + ctx.page.url() + ")");
-        String breadcrumb = ctx.page.locator(".breadcrumb").innerText().replaceAll("\\s+", " ");
-        Assertions.assertTrue(Pattern.compile("n° " + response + "(?!\\d)").matcher(breadcrumb).find(),
-            "Le fil d'Ariane doit nommer la reponse " + response + " : " + breadcrumb);
+        // fil d'Ariane jusqu'a forms 14144a46, titre de page depuis LUT-33722
+        String heading = FormsNonRegSupport.responseDetailHeading(ctx);
+        Assertions.assertTrue(Pattern.compile("n° " + response + "(?!\\d)").matcher(heading).find(),
+            "Le fil d'Ariane ou le titre de page doit nommer la reponse " + response + " : " + heading);
     }
 
-    /** Entrees de l'historique de la reponse pour l'action : titres « Action <libelle> <date> » (releve du 2026-10-29). */
+    /** Entrees de l'historique de la reponse pour l'action : titres « Action <libelle> <date> » (releve du 2026-10-29), ou entrees de la liste #response-history (LUT-33722). */
     private static long historyEntries(FormsContext ctx, String actionLabel) {
-        return ctx.page.locator("h1, h2, h3, h4, h5").allInnerTexts().stream()
+        long titres = ctx.page.locator("h1, h2, h3, h4, h5").allInnerTexts().stream()
             .map(t -> t.replaceAll("\\s+", " ").trim()).filter(t -> t.startsWith("Action " + actionLabel + " ")).count();
+        // Depuis LUT-33722 (image p30 du 2026-11-26, releve de trace du 2026-11-30) : liste #response-history
+        // ul.timeline-form, chaque entree ouvrant sur un paragraphe « Action <libelle> », la date dans le suivant.
+        long timeline = ctx.page.locator("#response-history li > p:first-child").allInnerTexts().stream()
+            .map(t -> t.replaceAll("\\s+", " ").trim()).filter(t -> t.equals("Action " + actionLabel)).count();
+        return titres + timeline;
     }
 
     @Test

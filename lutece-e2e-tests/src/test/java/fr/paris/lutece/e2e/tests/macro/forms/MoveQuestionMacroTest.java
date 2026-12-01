@@ -28,7 +28,8 @@ import java.util.Map;
 /**
  * Brique macro : deplacer une question vers une autre etape et/ou dans un groupe.
  *
- * <p>Chemin reel : bouton « Deplacer » du menu de la ligne ({@code #btn-move-comp-D}), qui ouvre en iframe
+ * <p>Chemin reel : bouton « Deplacer » du menu de la ligne ({@code #btn-move-comp-D} ; depuis LUT-33722, lien du
+ * menu « Actions », {@code FormsNonRegSupport.actionUrl}), qui ouvre en iframe
  * l'assistant {@code view=moveComposite&id_step=S&id_display=D} (form {@code #move_composite}) en trois temps :
  * etape ({@code select[name=id_step]} + {@code validateStep}), parent ({@code select[name=id_parent]}, 0 = racine
  * de l'etape, sinon id_display du groupe, + {@code validateGroup}), position ({@code select[name=displayOrder]})
@@ -69,9 +70,9 @@ public class MoveQuestionMacroTest extends MacroTest {
         Map<Integer, int[]> placement = FormsNonRegSupport.questionPlacement(ctx, sourceStep);
         Assertions.assertTrue(placement.containsKey(question.id), "La question " + question.id + " doit etre listee dans son etape");
         int display = placement.get(question.id)[0];
-        String url = ctx.page.locator("#btn-move-comp-" + display).getAttribute("data-lutece-load-content-url");
+        String url = FormsNonRegSupport.actionUrl(ctx, null, "view=moveComposite", "id_display", display);
         Assertions.assertNotNull(url, "Bouton de deplacement introuvable pour la question " + question.id);
-        FormsNonRegSupport.follow(ctx, url.replace("&amp;", "&"));
+        FormsNonRegSupport.follow(ctx, url);
 
         Locator wizard = ctx.page.locator(WIZARD + ":has(input[name='id_display'][value='" + display + "'])");
         Assertions.assertEquals(1, wizard.count(), "L'assistant de deplacement de la question " + question.id + " doit etre affiche");

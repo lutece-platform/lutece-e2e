@@ -1,5 +1,6 @@
 package fr.paris.lutece.e2e.tests.macro.forms;
 
+import com.microsoft.playwright.Locator;
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
 import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroSupport;
@@ -17,8 +18,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Brique macro : supprimer l'usager front-office du contexte.
  *
- * <p>Chemin reel : lien « Supprimer l'utilisateur » de sa ligne ({@code RemoveUser.jsp?mylutece_database_user_id=N}),
- * confirmation AdminMessage ({@code DoRemoveUser.jsp}). Effet prouve : la recherche par login ne le trouve plus.
+ * <p>Chemin reel : lien « Supprimer l'utilisateur » de sa ligne ({@code RemoveUser.jsp?mylutece_database_user_id=N} ;
+ * {@code ManageUsers.jsp?view=confirmRemoveUser&mylutece_database_user_id=N} depuis module-mylutece-database 7.1),
+ * confirmation AdminMessage ({@code DoRemoveUser.jsp} ; {@code ManageUsers.jsp?action=removeUser} en 7.1). Effet prouve : la recherche par login ne le trouve plus.
  * Appelee aussi par {@code FormsNonRegSupport.cleanup}. Lit / remet a zero : {@code ctx.frontUser*}.</p>
  */
 @Epic("Forms")
@@ -35,10 +37,20 @@ public class RemoveFrontUserBOMacroTest extends MacroTest {
         Assertions.assertTrue(ctx.frontUserId > 0, "Un usager front-office doit exister (CreateFrontUserBO)");
         Assertions.assertEquals(ctx.frontUserId, FormsNonRegSupport.frontUserId(ctx, ctx.frontUserLogin),
             "L'usager " + ctx.frontUserLogin + " doit etre liste avant suppression");
-        String href = FormsNonRegSupport.linkHref(ctx, "RemoveUser.jsp", "mylutece_database_user_id", ctx.frontUserId);
+        // RemoveUser.jsp + DoRemoveUser.jsp jusqu'a module-mylutece-database 7.0 ; ManageUsers.jsp?view=confirmRemoveUser
+        // puis action=removeUser en 7.1
+        String href = null;
+        for (String marker : new String[] {"RemoveUser.jsp", "view=confirmRemoveUser"}) {
+            String found = FormsNonRegSupport.linkHref(ctx, marker, "mylutece_database_user_id", ctx.frontUserId);
+            Assertions.assertTrue(href == null || found == null, "Deux liens de suppression pour l'usager " + ctx.frontUserId);
+            href = href == null ? found : href;
+        }
         Assertions.assertNotNull(href, "Lien de suppression introuvable pour l'usager " + ctx.frontUserId);
         MacroSupport.navigate(ctx, "/" + href);
-        ctx.page.locator("form[action*='DoRemoveUser.jsp'] button[type='submit']").click();
+        Locator confirm = ctx.page.locator("form[action*='DoRemoveUser.jsp'], form[action*='action=removeUser'],"
+            + " form:has(input[name='action'][value='removeUser'])").locator("button[type='submit'], input[type='submit']");
+        Assertions.assertEquals(1, confirm.count(), "Bouton de confirmation de suppression attendu (url " + ctx.page.url() + ")");
+        confirm.click();
         ctx.page.waitForLoadState();
 
         Assertions.assertEquals(-1, FormsNonRegSupport.frontUserId(ctx, ctx.frontUserLogin),

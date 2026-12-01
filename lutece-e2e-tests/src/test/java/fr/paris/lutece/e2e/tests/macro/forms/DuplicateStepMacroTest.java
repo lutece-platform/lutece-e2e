@@ -57,7 +57,8 @@ public class DuplicateStepMacroTest extends MacroTest {
         MacroSupport.navigate(ctx, MacroSupport.FORMS + "ManageSteps.jsp?view=manageSteps&id_form=" + ctx.formId);
         FormsNonRegSupport.clickInDropdown(ctx, ctx.page.locator("form:has(input[name='action'][value='duplicateStep'])"
             + ":has(input[name='id_step'][value='" + source.id + "']) button[type='submit']"), "Dupliquer l'etape " + source.id);
-        Assertions.assertEquals(1, ctx.page.locator("form#importJsonModal").count(),
+        // formulaire #importJsonModal jusqu'a forms 14144a46, modale #importJsonModal depuis LUT-33722
+        Assertions.assertEquals(1, ctx.page.locator(FormsNonRegSupport.stepsScreenMarker(ctx.formId)).count(),
             "Apres duplication, la liste des etapes doit etre reaffichee (url " + ctx.page.url() + ", titre '"
                 + ctx.page.title() + "', h1/h2 : " + ctx.page.locator("h1, h2, h3, .alert").allInnerTexts() + ")");
 
