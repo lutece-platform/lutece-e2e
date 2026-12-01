@@ -51,7 +51,10 @@ public class WorkflowEditPage {
      * Utilise le lien unique present sur la page.
      */
     public WorkflowEditPage clickModifyWorkflowLink() {
-        Locator link = page.locator("a:has-text('Modifier le workflow'), a:has-text('Retour Modification du workflow')").first();
+        // Depuis plugin-workflow 7.1.0-SNAPSHOT, plus de lien libelle « Modifier le workflow » : fil d'Ariane et bouton
+        // « Retour » pointent vers ModifyWorkflow.jsp?id_workflow=N.
+        Locator link = page.locator("a[href*='ModifyWorkflow.jsp?id_workflow='], a:has-text('Modifier le workflow'),"
+            + " a:has-text('Retour Modification du workflow')").first();
         String href = link.getAttribute("href");
         if (href != null && href.contains("id_workflow=")) {
             String idWorkflow = href.split("id_workflow=")[1].split("&")[0].split("#")[0];
@@ -136,8 +139,15 @@ public class WorkflowEditPage {
         page.locator("input[name=\"name\"]").fill(name);
         page.locator("textarea[name=\"description\"]").click();
         page.locator("textarea[name=\"description\"]").fill(description);
-        page.getByRole(AriaRole.CHECKBOX,
-            new Page.GetByRoleOptions().setName(linkedStateName)).check();
+        // Etat de depart : case id_state_before dont le libelle est exactement le nom de l'etat. Depuis plugin-workflow
+        // 7.1.0-SNAPSHOT, l'ecran porte aussi les cases « actions liees » (select_linked_actions), dont les libelles
+        // peuvent contenir le nom de l'etat.
+        Locator stateBefore = page.locator("input[name='id_state_before']")
+            .and(page.getByLabel(linkedStateName, new Page.GetByLabelOptions().setExact(true)));
+        if (stateBefore.count() == 0) {
+            stateBefore = page.getByRole(AriaRole.CHECKBOX, new Page.GetByRoleOptions().setName(linkedStateName));
+        }
+        stateBefore.check();
         // Selectionner l'etat d'arrivee par son label (pas par ID)
         page.locator("#id_state_after").selectOption(
             new SelectOption().setLabel(stateAfterName));

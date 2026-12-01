@@ -136,8 +136,10 @@ public class FormsCreationTest extends BaseTest {
             page.navigate(BASE_URL + "/jsp/admin/plugins/forms/ManageForms.jsp?view=manageForms");
             page.waitForLoadState();
 
-            // Trouver le lien du formulaire par son attribut title et extraire id_form
-            var editLink = page.locator("a[href*='view=manageSteps'][title='" + formTitle + "']");
+            // Trouver le lien du formulaire par son attribut title et extraire id_form : title = titre du formulaire
+            // jusqu'a forms 14144a46, « Modifier <titre> » depuis LUT-33722
+            var editLink = page.locator("a[href*='view=manageSteps'][title='" + formTitle + "'],"
+                + " a[href*='view=manageSteps'][title='Modifier " + formTitle + "']").first();
             String href = editLink.getAttribute("href");
             if (href != null && href.contains("id_form=")) {
                 String formId = href.split("id_form=")[1].split("&")[0].split("#")[0];

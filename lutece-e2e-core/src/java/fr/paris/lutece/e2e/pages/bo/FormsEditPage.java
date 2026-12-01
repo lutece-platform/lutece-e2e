@@ -115,10 +115,7 @@ public class FormsEditPage {
      * Ajoute une question de type texte court.
      */
     public FormsEditPage addTextQuestion(String title) {
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Ajouter une question")).click();
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Texte court")).click();
+        chooseQuestionType("Texte court", false);
         page.getByRole(AriaRole.TEXTBOX,
             new Page.GetByRoleOptions().setName("Titre *")).click();
         page.getByRole(AriaRole.TEXTBOX,
@@ -132,12 +129,7 @@ public class FormsEditPage {
      * Ajoute une question de type nombre.
      */
     public FormsEditPage addNumberQuestion(String title) {
-        page.locator("#question-list").getByRole(AriaRole.BUTTON,
-            new Locator.GetByRoleOptions().setName("Actions")).first().click();
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Ajouter une question")).click();
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Nombre")).click();
+        chooseQuestionType("Nombre", true);
         page.getByRole(AriaRole.TEXTBOX,
             new Page.GetByRoleOptions().setName("Titre *")).click();
         page.getByRole(AriaRole.TEXTBOX,
@@ -151,12 +143,7 @@ public class FormsEditPage {
      * Ajoute une question de type date.
      */
     public FormsEditPage addDateQuestion(String title) {
-        page.locator("#question-list").getByRole(AriaRole.BUTTON,
-            new Locator.GetByRoleOptions().setName("Actions")).first().click();
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Ajouter une question")).click();
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Date")).click();
+        chooseQuestionType("Date", true);
         page.getByRole(AriaRole.TEXTBOX,
             new Page.GetByRoleOptions().setName("Titre *")).click();
         page.getByRole(AriaRole.TEXTBOX,
@@ -170,10 +157,7 @@ public class FormsEditPage {
      * Ajoute une question de type commentaire avec texte riche.
      */
     public FormsEditPage addCommentQuestion(String customCode, String commentText) {
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Ajouter une question")).click();
-        page.getByRole(AriaRole.BUTTON,
-            new Page.GetByRoleOptions().setName("Commentaire")).click();
+        chooseQuestionType("Commentaire", false);
         page.getByRole(AriaRole.TEXTBOX,
             new Page.GetByRoleOptions().setName("Code personnalisé")).click();
         page.getByRole(AriaRole.TEXTBOX,
@@ -185,6 +169,32 @@ public class FormsEditPage {
         page.getByRole(AriaRole.BUTTON,
             new Page.GetByRoleOptions().setName("Enregistrer")).click();
         return this;
+    }
+
+    /**
+     * Choisit le type de la question a ajouter. Depuis LUT-33722 (forms 4.1.0-SNAPSHOT), le bouton du bas de la liste
+     * ouvre la modale {@code #fieldTypeModal2}, dont chaque type est un bouton {@code view_createQuestion} ; le menu
+     * « Actions » d'une question ne propose plus l'ajout. Sinon, gabarit d'origine : bouton « Ajouter une question »,
+     * precede du menu « Actions » de la premiere question quand la liste en porte deja.
+     */
+    private void chooseQuestionType(String typeLabel, boolean viaActionsMenu) {
+        Locator opener = page.locator("[data-bs-target='#fieldTypeModal2']");
+        if (opener.count() > 0) {
+            opener.click();
+            // Nom accessible = libelle du type (« Zone de texte court »...) : correspondance par sous-chaine, comme l'ancien
+            // gabarit ; l'appel echoue si plusieurs types correspondent.
+            page.locator("#fieldTypeModal2").getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName(typeLabel)).click();
+            return;
+        }
+        if (viaActionsMenu) {
+            page.locator("#question-list").getByRole(AriaRole.BUTTON,
+                new Locator.GetByRoleOptions().setName("Actions")).first().click();
+        }
+        page.getByRole(AriaRole.BUTTON,
+            new Page.GetByRoleOptions().setName("Ajouter une question")).click();
+        page.getByRole(AriaRole.BUTTON,
+            new Page.GetByRoleOptions().setName(typeLabel)).click();
     }
 
     /**
@@ -210,8 +220,22 @@ public class FormsEditPage {
             new Page.LocatorOptions().setHasText(stepName)).last();
         String href = stepLink.getAttribute("href");
         String stepId = href.split("id_step=")[1].split("&")[0];
+        // Amorce du JspBean des transitions (il ne connait le formulaire que par la liste), puis creation
+        page.navigate(baseUrl + "/jsp/admin/plugins/forms/ManageTransitions.jsp?view=manageTransitions&id_step=" + stepId);
+        page.waitForLoadState();
         page.navigate(baseUrl + "/jsp/admin/plugins/forms/ManageTransitions.jsp?view=createTransition&id_step=" + stepId);
         page.waitForLoadState();
+        if (page.locator("select[name='nextStep']").count() == 0) {
+            // Depuis LUT-33722, l'ecran affiche un etat vide quand toutes les cibles sont deja liees : c'est le cas
+            // quand l'etape suivante a ete creee avec cette etape pour etape precedente (transition automatique).
+            page.navigate(baseUrl + "/jsp/admin/plugins/forms/ManageTransitions.jsp?view=manageTransitions&id_step=" + stepId);
+            page.waitForLoadState();
+            if (page.locator("a[href*='view=confirmRemoveTransition']").count() == 0) {
+                throw new IllegalStateException("Aucune etape cible proposee et aucune transition existante pour l'etape '"
+                    + stepName + "' (" + stepId + ")");
+            }
+            return this;
+        }
         page.getByRole(AriaRole.BUTTON,
             new Page.GetByRoleOptions().setName("OK")).click();
         return this;
