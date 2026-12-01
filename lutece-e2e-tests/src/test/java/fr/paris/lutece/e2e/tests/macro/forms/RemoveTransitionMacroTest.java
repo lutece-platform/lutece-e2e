@@ -3,13 +3,14 @@ package fr.paris.lutece.e2e.tests.macro.forms;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
-import fr.paris.lutece.e2e.pages.bo.FormsEditPage;
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.FormDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.StepDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.TransitionDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.TransitionTargetsDataSet;
 import io.qameta.allure.Param;
 import io.qameta.allure.model.Parameter;
 import io.qameta.allure.Epic;
@@ -123,29 +124,20 @@ public class RemoveTransitionMacroTest extends MacroTest {
     }
 
     @Test
-    @DisplayName("Supprimer une transition (auto-provisionnement formulaire + 2 etapes + transition)")
+    @DisplayName("Supprimer la transition automatique entre deux etapes")
     void standalone() {
         FormsContext ctx = newLoggedInContext();
-        CreateFormMacroTest.run(ctx, FormDataSet.defaults());
-        CreateStepMacroTest.run(ctx, StepDataSet.initial("Etape initiale"));
-        CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Etape finale"));
-        // La 1re etape est forcee "Finale" a la creation (doCreateStep) : une etape finale ne peut
-        // porter aucune transition sortante. On la rend non finale maintenant que la 2e etape existe,
-        // sinon la transition source -> cible ne peut pas etre creee ni supprimee.
-        makeStepNonFinal(ctx, TransitionDataSet.defaults().fromStepIndex());
-        CreateTransitionMacroTest.run(ctx, TransitionDataSet.defaults());
-        run(ctx, TransitionDataSet.defaults());
-    }
-
-    /**
-     * Rend une etape non finale : la vue manageTransitions expose le formulaire "Parametres de
-     * l'etape" (case "Finale" + bouton OK action_modifyStep). On decoche "Finale" et on valide.
-     */
-    private static void makeStepNonFinal(FormsContext ctx, int stepIndex) {
-        FormsContext.StepRef step = ctx.steps.get(stepIndex);
-        MacroSupport.navigate(ctx,
-            MacroSupport.FORMS + "ManageTransitions.jsp?view=manageTransitions&id_step=" + step.id);
-        new FormsEditPage(ctx.page, ctx.baseUrl).uncheckFinalAndSave();
-        step.isFinal = false;
+        try {
+            CreateFormMacroTest.run(ctx, FormDataSet.defaults());
+            CreateStepMacroTest.run(ctx, StepDataSet.initial("Etape initiale"));
+            CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Etape finale"));
+            // Transition automatique etape 1 -> etape 2 (etape precedente par defaut a la creation, FORMS-546) :
+            // la brique s'exerce sur elle. CreateTransition ne peut pas la recreer (cible deja liee).
+            VerifyTransitionTargetsMacroTest.run(ctx, TransitionTargetsDataSet.of(0, 1));
+            run(ctx, TransitionDataSet.defaults());
+            VerifyTransitionTargetsMacroTest.run(ctx, TransitionTargetsDataSet.of(0));
+        } finally {
+            FormsNonRegSupport.cleanup(ctx);
+        }
     }
 }
