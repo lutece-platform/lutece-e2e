@@ -27,7 +27,8 @@ import java.util.Map;
  *
  * <p>Chemin reel : sur l'ecran de modification de la question, le bouton « Creation d'une reponse » de la carte
  * {@code #manage-field-options} ouvre en iframe l'url portee par son attribut
- * {@code data-lutece-load-content-url} ({@code ModifyEntry.jsp?...view_createField=&id_question=Q}) : champs
+ * {@code data-lutece-load-content-url}, ou {@code data-option-modal-url} depuis LUT-33722
+ * ({@code ModifyEntry.jsp?...view_createField=&id_question=Q}, {@code FormsNonRegSupport.actionUrl}) : champs
  * {@code #title}, {@code #value}, bouton {@code action_createField}. Effet prouve par difference d'ensembles des
  * ids de valeurs de la question (exactement une nouvelle) et par son libelle « titre > valeur ».</p>
  *
@@ -47,9 +48,9 @@ public class AddListValueMacroTest extends MacroTest {
         FormsContext.QuestionRef question = ctx.questions.get(data.questionIndex());
         Map<Integer, String> before = FormsNonRegSupport.listValues(ctx, question);
 
-        String url = ctx.page.locator("#btn-q_" + question.id + "_c").getAttribute("data-lutece-load-content-url");
+        String url = FormsNonRegSupport.actionUrl(ctx, "#manage-field-options", "view_createField", "id_question", question.id);
         Assertions.assertNotNull(url, "Bouton de creation de reponse introuvable pour la question " + question.id);
-        FormsNonRegSupport.follow(ctx, url.replace("&amp;", "&"));
+        FormsNonRegSupport.follow(ctx, url);
         ctx.page.locator("#title").fill(data.title());
         ctx.page.locator("#value").fill(data.value());
         ctx.page.locator("button[name='action_createField']").click();

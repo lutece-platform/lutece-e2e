@@ -105,9 +105,10 @@ public class VerifyResponseValuesMacroTest extends MacroTest {
         MacroSupport.navigate(ctx, "/" + url.replaceFirst("^/", ""));
         Assertions.assertEquals(1, ctx.page.locator("#form-response-details #steps-content").count(),
             "Le detail de la reponse " + id + " doit etre affiche (url " + ctx.page.url() + ")");
-        String breadcrumb = ctx.page.locator(".breadcrumb").innerText().replaceAll("\\s+", " ");
-        Assertions.assertTrue(Pattern.compile("n° " + id + "(?!\\d)").matcher(breadcrumb).find(),
-            "Le fil d'Ariane doit nommer la reponse " + id + " : " + breadcrumb);
+        // fil d'Ariane jusqu'a forms 14144a46, titre de page depuis LUT-33722
+        String heading = FormsNonRegSupport.responseDetailHeading(ctx);
+        Assertions.assertTrue(Pattern.compile("n° " + id + "(?!\\d)").matcher(heading).find(),
+            "Le fil d'Ariane ou le titre de page doit nommer la reponse " + id + " : " + heading);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) ctx.page
             .locator("#steps-content li:is([displaycontrol], [data-display-control]):has(> .row > .col-sm-3)").evaluateAll(ROWS_JS);

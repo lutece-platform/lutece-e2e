@@ -26,7 +26,8 @@ import java.util.Map;
  * Brique macro : modifier le libelle et la valeur d'une reponse possible.
  *
  * <p>Chemin reel : bouton « Modifier » de la ligne (offcanvas en iframe, url {@code view=modifyField&id_field=F}
- * portee par {@code data-lutece-load-content-url}), champs {@code #title}, {@code #value}, bouton
+ * portee par {@code data-lutece-load-content-url}, ou {@code data-option-modal-url} depuis LUT-33722,
+ * {@code FormsNonRegSupport.actionUrl}), champs {@code #title}, {@code #value}, bouton
  * {@code action_modifyField}. Effet prouve sur la carte de la question : meme id, nouveau libelle.</p>
  *
  * <p>Lit : {@code ctx.listValueIds}. Dataset : {@link ListValueDataSet#modify}.</p>
@@ -47,12 +48,9 @@ public class ModifyListValueMacroTest extends MacroTest {
         Map<Integer, String> before = FormsNonRegSupport.listValues(ctx, question);
         Assertions.assertTrue(before.containsKey(id), "La valeur " + id + " doit etre listee : " + before);
 
-        String url = (String) ctx.page.evaluate("id => { const a = [...document.querySelectorAll(\"#manage-field-options "
-            + "[data-lutece-load-content-url*='view=modifyField']\")].find(e => new URLSearchParams(e.getAttribute("
-            + "'data-lutece-load-content-url').split('?')[1]).get('id_field') === String(id)); return a ? "
-            + "a.getAttribute('data-lutece-load-content-url') : null; }", id);
+        String url = FormsNonRegSupport.actionUrl(ctx, "#manage-field-options", "view=modifyField", "id_field", id);
         Assertions.assertNotNull(url, "Bouton de modification introuvable pour la valeur " + id);
-        FormsNonRegSupport.follow(ctx, url.replace("&amp;", "&"));
+        FormsNonRegSupport.follow(ctx, url);
         Assertions.assertEquals(1, ctx.page.locator("input[name='id_field'][value='" + id + "']").count(),
             "L'ecran de modification de la valeur " + id + " doit etre affiche");
         ctx.page.locator("#title").fill(data.title());
