@@ -5,6 +5,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.options.AriaRole;
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.FormDataSet;
@@ -13,7 +14,7 @@ import fr.paris.lutece.e2e.tests.macro.data.QuestionType;
 import fr.paris.lutece.e2e.tests.macro.data.StepDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.StepTargetDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.TransitionControlDataSet;
-import fr.paris.lutece.e2e.tests.macro.data.TransitionDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.TransitionTargetsDataSet;
 import io.qameta.allure.Param;
 import io.qameta.allure.model.Parameter;
 import io.qameta.allure.Epic;
@@ -318,14 +319,20 @@ public class AddTransitionControlMacroTest extends MacroTest {
     @DisplayName("Conditionner une transition (auto-provisionnement formulaire + 2 etapes + question)")
     void standalone() {
         FormsContext ctx = newLoggedInContext();
-        CreateFormMacroTest.run(ctx, FormDataSet.defaults());
-        CreateStepMacroTest.run(ctx, StepDataSet.of("Etape source"));
-        CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Etape cible"));
-        SetStepInitialMacroTest.run(ctx, StepTargetDataSet.of(0));
-        SetStepFinalMacroTest.run(ctx, StepTargetDataSet.of(1));
-        UnsetStepFinalMacroTest.run(ctx, StepTargetDataSet.of(0));
-        CreateTransitionMacroTest.run(ctx, TransitionDataSet.of(0, 1));
-        AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, "Question pilote").onStep(0));
-        run(ctx, TransitionControlDataSet.unicite(0, 0, true));
+        try {
+            CreateFormMacroTest.run(ctx, FormDataSet.defaults());
+            CreateStepMacroTest.run(ctx, StepDataSet.of("Etape source"));
+            CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Etape cible"));
+            SetStepInitialMacroTest.run(ctx, StepTargetDataSet.of(0));
+            SetStepFinalMacroTest.run(ctx, StepTargetDataSet.of(1));
+            UnsetStepFinalMacroTest.run(ctx, StepTargetDataSet.of(0));
+            // Transition automatique etape 1 -> etape 2 (etape precedente par defaut a la creation, FORMS-546) :
+            // la brique s'exerce sur elle. CreateTransition ne peut pas la recreer (cible deja liee).
+            VerifyTransitionTargetsMacroTest.run(ctx, TransitionTargetsDataSet.of(0, 1));
+            AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, "Question pilote").onStep(0));
+            run(ctx, TransitionControlDataSet.unicite(0, 0, true));
+        } finally {
+            FormsNonRegSupport.cleanup(ctx);
+        }
     }
 }

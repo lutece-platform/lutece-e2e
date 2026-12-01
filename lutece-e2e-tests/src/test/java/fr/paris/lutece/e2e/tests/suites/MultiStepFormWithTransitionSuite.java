@@ -15,9 +15,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Formulaire multi-etapes avec transition (ref documentaire : MF-02).
  *
- * <p>{@code VerifyTransition} n'est pas enchainee : sur ce markup Forms la brique ne sait pas
- * scanner manageTransitions et s'auto-ignore, ce qui avorterait la suite ; la creation est de
- * toute facon deja assertee par {@code CreateTransition}.</p>
+ * <p>La transition entre les deux etapes est celle que Forms cree d'office a la creation de la seconde ; elle est
+ * verifiee par {@code VerifyTransitionTargets} (cibles exactes de l'etape 1). Jusqu'au 2026-11-27, la suite appelait
+ * {@code CreateTransition}, qui passait sans rien creer sur une cible deja liee.</p>
  *
  * <p>Couvre la structure multi-etapes en back-office. La navigation FO correspondante
  *  * (bouton « Etape suivante ») n'est pas couverte ici : voir la note de TypedFieldSubmissionSuite.</p> *
@@ -47,6 +47,8 @@ public class MultiStepFormWithTransitionSuite extends MacroTest {
         CreateStepMacroTest.run(forms, StepDataSet.finalStep("Recapitulatif"));
         SetStepInitialMacroTest.run(forms, StepTargetDataSet.of(0));
         SetStepFinalMacroTest.run(forms, StepTargetDataSet.of(1));
-        CreateTransitionMacroTest.run(forms, TransitionDataSet.of(0, 1));
+        // La transition Identite -> Recapitulatif est creee par Forms a la creation de la 2e etape (etape precedente
+        // par defaut, FORMS-546) : CreateTransition ne peut pas la recreer. On verifie qu'elle est la seule.
+        VerifyTransitionTargetsMacroTest.run(forms, TransitionTargetsDataSet.of(0, 1));
     }
 }

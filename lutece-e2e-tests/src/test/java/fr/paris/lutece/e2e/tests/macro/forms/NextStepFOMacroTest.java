@@ -4,8 +4,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.LoadState;
-import fr.paris.lutece.e2e.pages.bo.FormsEditPage;
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.FormDataSet;
@@ -13,7 +13,7 @@ import fr.paris.lutece.e2e.tests.macro.data.PublishDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionType;
 import fr.paris.lutece.e2e.tests.macro.data.StepDataSet;
-import fr.paris.lutece.e2e.tests.macro.data.TransitionDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.TransitionTargetsDataSet;
 import io.qameta.allure.Param;
 import io.qameta.allure.model.Parameter;
 import io.qameta.allure.Epic;
@@ -120,24 +120,21 @@ public class NextStepFOMacroTest extends MacroTest {
     @DisplayName("Etape suivante en FO (auto-provisionnement multi-etapes + ouverture FO)")
     void standalone() {
         FormsContext ctx = newLoggedInContext();
-        CreateFormMacroTest.run(ctx, FormDataSet.defaults());
-        // Etape 1 : premiere etape (forcee initiale + finale a la creation cote serveur), destinee a
-        // etre la page de depart du front-office.
-        CreateStepMacroTest.run(ctx, StepDataSet.of("Etape 1"));
-        // Etape 2 finale : sa presence permet de rendre l'etape 1 non finale et sert de cible.
-        CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Fin"));
-        // Rendre l'etape 1 non finale : sinon le FO n'affiche pas le bouton "Etape suivante".
-        FormsContext.StepRef first = ctx.steps.get(0);
-        MacroSupport.navigate(ctx,
-            MacroSupport.FORMS + "ManageTransitions.jsp?view=manageTransitions&id_step=" + first.id);
-        new FormsEditPage(ctx.page, ctx.baseUrl).uncheckFinalAndSave();
-        first.isFinal = false;
-        // Une question sur l'etape 1 et une transition vers l'etape 2 rendent le flux multi-etapes
-        // complet (bouton "Etape suivante" present et menant a l'etape suivante).
-        AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, "Champ FO"));
-        CreateTransitionMacroTest.run(ctx, TransitionDataSet.defaults());
-        PublishFormMacroTest.run(ctx, PublishDataSet.defaults());
-        OpenFormFOMacroTest.run(ctx);
-        run(ctx);
+        try {
+            CreateFormMacroTest.run(ctx, FormDataSet.defaults());
+            // Etape 1 : page de depart du front-office ; etape 2 finale : cible de la transition.
+            CreateStepMacroTest.run(ctx, StepDataSet.of("Etape 1"));
+            CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Fin"));
+            // Transition automatique etape 1 -> etape 2 (etape precedente par defaut a la creation, FORMS-546) :
+            // la brique s'exerce sur elle. CreateTransition ne peut pas la recreer (cible deja liee).
+            VerifyTransitionTargetsMacroTest.run(ctx, TransitionTargetsDataSet.of(0, 1));
+            // Une question sur l'etape 1 rend le flux multi-etapes complet (bouton "Etape suivante").
+            AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, "Champ FO"));
+            PublishFormMacroTest.run(ctx, PublishDataSet.defaults());
+            OpenFormFOMacroTest.run(ctx);
+            run(ctx);
+        } finally {
+            FormsNonRegSupport.cleanup(ctx);
+        }
     }
 }
