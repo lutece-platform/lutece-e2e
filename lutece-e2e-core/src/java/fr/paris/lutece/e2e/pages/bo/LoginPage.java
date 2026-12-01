@@ -169,7 +169,10 @@ public class LoginPage {
         fillIfPresent("password_current", current);
         fillIfPresent("new_password", renewed);
         fillIfPresent("confirm_new_password", renewed);
-        Locator submit = page.locator("button[type='submit'], input[type='submit']");
+        // Le bouton du formulaire qui porte new_password, pas le premier de la page : depuis l'image
+        // p30 du 2026-11-26, l'en-tete porte un selecteur de langue (button submit masque) avant lui.
+        Locator submit = page.locator("form:has([name='new_password'])")
+            .locator("button[type='submit'], input[type='submit']");
         if (submit.count() == 0) {
             throw new IllegalStateException("Formulaire de changement de mot de passe sans bouton de "
                 + "validation (url: " + page.url() + ")");

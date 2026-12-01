@@ -154,11 +154,22 @@ public class RbacConfigurationTest extends BaseTest {
     private void addResourceControl(String resourceType) {
         LOGGER.info("Ajout du controle de ressource: {}", resourceType);
 
+        // Depuis core 8.1.0-SNAPSHOT, le choix du type est dans la modale #add-control, ouverte par le bouton
+        // « Ajouter un controle » de l'en-tete ; le bouton de validation de la modale porte le meme libelle.
+        var opener = page.locator("[data-bs-target='#add-control']");
+        if (opener.count() > 0) {
+            opener.click();
+        }
+
         // Selectionner le type de ressource
         page.locator("#resource_type").selectOption(resourceType);
 
         // Cliquer sur "Ajouter un controle"
-        page.locator("button:has-text('Ajouter un contrôle')").click();
+        var submit = page.locator("button[type='submit'][form='form-add-control'], #form-add-control button[type='submit']");
+        if (submit.count() == 0) {
+            submit = page.locator("button:has-text('Ajouter un contrôle')");
+        }
+        submit.first().click();
         page.waitForLoadState();
 
         // Cliquer sur "Suivant"
