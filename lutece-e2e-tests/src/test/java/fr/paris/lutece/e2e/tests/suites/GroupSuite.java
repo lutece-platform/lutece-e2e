@@ -42,7 +42,8 @@ public class GroupSuite extends MacroTest {
         CreateGroupMacroTest.run(forms, GroupDataSet.of("Coordonnees"));
         AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Adresse"));
         AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Ville"));
-        MoveQuestionIntoGroupMacroTest.run(forms, GroupTargetDataSet.of(0, 0));
+        VerifyQuestionsListedMacroTest.run(forms);
+        MoveQuestionMacroTest.run(forms, MoveQuestionDataSet.toGroup(0, 0, 0));
         VerifyGroupHierarchyMacroTest.run(forms, GroupTargetDataSet.of(0, 0));
     }
 }

@@ -42,7 +42,8 @@ public class IterationSuite extends MacroTest {
         CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
         AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question iterable"));
         CreateGroupMacroTest.run(forms, GroupDataSet.repeatable("Groupe repetable"));
-        MoveQuestionIntoGroupMacroTest.run(forms, GroupTargetDataSet.of(0, 0));
+        VerifyQuestionsListedMacroTest.run(forms);
+        MoveQuestionMacroTest.run(forms, MoveQuestionDataSet.toGroup(0, 0, 0));
         PublishFormMacroTest.run(forms, PublishDataSet.defaults());
         AddIterationFOMacroTest.run(forms);
     }
