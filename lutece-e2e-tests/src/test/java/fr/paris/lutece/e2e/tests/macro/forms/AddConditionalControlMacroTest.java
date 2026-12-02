@@ -2,6 +2,7 @@ package fr.paris.lutece.e2e.tests.macro.forms;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.options.SelectOption;
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
 import fr.paris.lutece.e2e.tests.macro.MacroSupport;
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import java.util.function.BooleanSupplier;
 
 /**
  * Brique macro : ajouter un controle "conditionnel" (affichage dynamique d'une question cible pilote
@@ -53,6 +56,12 @@ import org.junit.jupiter.api.Test;
 @Tag("forms")
 @Tag("brick")
 public class AddConditionalControlMacroTest extends MacroTest {
+
+    /** Delai laisse a forms pour soumettre de lui-meme le formulaire au changement d'une liste (LUT-34453). */
+    private static final double SOUMISSION_AUTOMATIQUE_MS = 5000;
+
+    /** Attribut pose sur le document avant un choix, absent du document recharge. */
+    private static final String MARQUE_ANCIEN_DOCUMENT = "data-e2e-avant-choix";
 
     @Step("Ajouter un controle conditionnel")
     public static void run(@Param(excluded = true, mode = Parameter.Mode.HIDDEN) FormsContext ctx, ControlDataSet data) {
@@ -88,10 +97,10 @@ public class AddConditionalControlMacroTest extends MacroTest {
                 "Le formulaire de controle conditionnel ne s'est pas affiche (select id_question absent) : non pilotable.");
 
             // Selection de la question pilote puis rechargement (charge les validateurs de son type).
-            boolean picked = selectByLabelContains(questionSelect.first(), pilot.title);
+            boolean picked = choisirPuisValider(page,
+                () -> selectByLabelContains(questionSelect.first(), pilot.title), "validateQuestion");
             Assumptions.assumeTrue(picked,
                 "Question pilote '" + pilot.title + "' absente de la liste des questions du controle conditionnel.");
-            clickSubmit(page, "view_modifyConditionControl", "validateQuestion");
 
             // Le type de controle commande la forme du champ de valeur. Laisse au defaut, c'est le
             // premier validateur de la liste qui s'applique — souvent numerique — et le libelle
@@ -226,14 +235,46 @@ public class AddConditionalControlMacroTest extends MacroTest {
         if (select.count() == 0 || !select.first().isVisible()) {
             return;
         }
-        try {
-            select.first().selectOption(validatorName);
-        } catch (RuntimeException absent) {
+        if (select.first().locator("option[value='" + validatorName + "']").count() == 0) {
             // Validateur non propose pour ce type de question : on laisse le defaut, et le champ
             // de valeur dira s'il convient.
             return;
         }
-        clickSubmit(page, "view_modifyConditionControl", "validateValidator");
+        choisirPuisValider(page, () -> {
+            select.first().selectOption(validatorName);
+            return true;
+        }, "validateValidator");
+    }
+
+    /**
+     * Fait un choix dans une liste en cascade, puis attend l'ecran recharge avec ce choix.
+     *
+     * <p>Depuis LUT-34453, forms soumet le formulaire des que la liste change ; avant, c'etait le bouton de
+     * validation qui le faisait. Cliquer le bouton juste apres le choix tombait en plein rechargement, et la
+     * soumission repartait avec l'ancien choix : le type de controle restait celui par defaut, au champ de
+     * valeur numerique. La brique marque donc le document courant, et attend qu'un document sans cette marque
+     * l'ait remplace ; si aucun ne vient (forms anterieur, ou option deja choisie, qui ne declenche aucun
+     * changement), elle clique le bouton.</p>
+     *
+     * @param page         formulaire de controle
+     * @param choix        choix a faire ; rend {@code false} s'il n'a pu etre fait
+     * @param etapeCascade valeur du bouton {@code view_modifyConditionControl} qui valide ce choix
+     * @return le resultat du choix ; rien n'est attendu ni valide s'il n'a pu etre fait
+     */
+    private static boolean choisirPuisValider(Page page, BooleanSupplier choix, String etapeCascade) {
+        page.evaluate("() => document.body.setAttribute('" + MARQUE_ANCIEN_DOCUMENT + "', '')");
+        if (!choix.getAsBoolean()) {
+            page.evaluate("() => document.body.removeAttribute('" + MARQUE_ANCIEN_DOCUMENT + "')");
+            return false;
+        }
+        try {
+            page.locator("body:not([" + MARQUE_ANCIEN_DOCUMENT + "])")
+                .waitFor(new Locator.WaitForOptions().setTimeout(SOUMISSION_AUTOMATIQUE_MS));
+        } catch (TimeoutError aucuneSoumission) {
+            clickSubmit(page, "view_modifyConditionControl", etapeCascade);
+        }
+        page.waitForLoadState();
+        return true;
     }
 
     /**
