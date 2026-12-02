@@ -542,15 +542,42 @@ public final class DeclarationInteretsScenario {
      * l'appartenance au groupe rend une question iterable — hors du groupe, elle resterait unique
      * quel que soit le nombre d'iterations declarees.</p>
      *
+     * <p>Le deplacement passe par l'assistant de l'ecran ({@code MoveQuestion}), qui cible la question
+     * par son id : les ids encore inconnus sont d'abord resolus sur la liste des questions. Chaque
+     * question est posee en derniere position du groupe, ce qui conserve l'ordre donne.</p>
+     *
      * @param forms      contexte formulaire courant
      * @param rangGroupe rang du groupe dans {@code forms.groups}
      * @param titres     titres des questions a y ranger
      */
     private static void rangerDansLeGroupe(FormsContext forms, int rangGroupe, String... titres) {
         for (String titre : titres) {
-            MoveQuestionIntoGroupMacroTest.run(forms,
-                GroupTargetDataSet.of(rangGroupe, indexQuestion(forms, titre)));
+            if (forms.questions.get(indexQuestion(forms, titre)).id <= 0) {
+                VerifyQuestionsListedMacroTest.run(forms);
+                break;
+            }
         }
+        int rangEtape = rangDeLEtape(forms, forms.groups.get(rangGroupe).stepId);
+        for (String titre : titres) {
+            MoveQuestionMacroTest.run(forms,
+                MoveQuestionDataSet.toGroup(indexQuestion(forms, titre), rangEtape, rangGroupe));
+        }
+    }
+
+    /**
+     * Rang d'une etape dans {@code forms.steps}, par son id.
+     *
+     * @param forms   contexte formulaire courant
+     * @param idEtape id de l'etape
+     * @return son rang
+     */
+    private static int rangDeLEtape(FormsContext forms, int idEtape) {
+        for (int i = 0; i < forms.steps.size(); i++) {
+            if (forms.steps.get(i).id == idEtape) {
+                return i;
+            }
+        }
+        throw new IllegalStateException("Etape " + idEtape + " absente du contexte");
     }
 
     /**
