@@ -9,7 +9,7 @@ import fr.paris.lutece.e2e.tests.macro.MacroSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.FormDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.GroupDataSet;
-import fr.paris.lutece.e2e.tests.macro.data.GroupTargetDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.MoveQuestionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.PublishDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionType;
@@ -157,7 +157,8 @@ public class AddIterationFOMacroTest extends MacroTest {
         // Groupe repetable + question deplacee dedans : sans membre, le groupe FO ne rend aucun bloc
         // d'iteration (view_group.html n'itere que sur les enfants du groupe).
         CreateGroupMacroTest.run(ctx, GroupDataSet.repeatable("Macro Groupe repetable"));
-        MoveQuestionIntoGroupMacroTest.run(ctx, GroupTargetDataSet.of(0, 0));
+        VerifyQuestionsListedMacroTest.run(ctx);
+        MoveQuestionMacroTest.run(ctx, MoveQuestionDataSet.toGroup(0, 0, 0));
         PublishFormMacroTest.run(ctx, PublishDataSet.defaults());
         run(ctx);
     }
