@@ -53,9 +53,10 @@ public class DemandeSubventionSuite extends MacroTest {
         forms.workflowId = wf.workflowId;
         forms.workflowName = wf.workflowName;
 
-        // 3) Formulaire (la 1re etape est forcee initiale+finale a la creation, cote serveur)
+        // 3) Formulaire a etape unique : la 1re etape est initiale, mais finale seulement si on la cree finale
+        //    (depuis LUT-33772 le serveur ne la force plus finale) ; sans cela le FO n'offre pas le recapitulatif.
         CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Demande de subvention"));
-        CreateStepMacroTest.run(forms, StepDataSet.of("Identite du demandeur"));
+        CreateStepMacroTest.run(forms, StepDataSet.finalStep("Identite du demandeur"));
         AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Nom de l'association"));
         AssociateWorkflowMacroTest.run(forms, WorkflowRefDataSet.of(wf.workflowName));
         PublishFormMacroTest.run(forms, PublishDataSet.defaults());
