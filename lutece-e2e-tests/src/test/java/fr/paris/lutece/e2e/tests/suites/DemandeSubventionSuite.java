@@ -15,9 +15,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Scenario metier : <une phrase, en termes metier>.
+ * Scenario metier : une association demande une subvention en ligne, un agent l'accorde en back-office.
  *
- * <p>Enchainement : workflow d'instruction -> formulaire publie -> soumission usager en FO.</p>
+ * <p>Enchainement : workflow d'instruction -> formulaire publie -> soumission usager en FO -> reponse
+ * retrouvee en BO -> action d'instruction « Accorder », qui doit mener la reponse a l'etat « Accordee ».</p>
  *
  * <p>Execution :</p>
  * <pre>
@@ -35,7 +36,7 @@ public class DemandeSubventionSuite extends MacroTest {
 
     @Test
     @Severity(SeverityLevel.CRITICAL)
-    @DisplayName("Workflow d'instruction + formulaire publie + soumission FO")
+    @DisplayName("Workflow d'instruction + formulaire publie + soumission FO + instruction BO")
     void demandeSubvention() {          // nom parlant, JAMAIS scenario() (cf. Pieges)
         String suffix = newSuffix();    // UN seul suffixe partage par tous les contextes du run
         login();
@@ -65,5 +66,14 @@ public class DemandeSubventionSuite extends MacroTest {
         FillFieldFOMacroTest.run(forms, FieldValueDataSet.text("Nom de l'association", "Les Amis du Parc"));
         ViewSummaryFOMacroTest.run(forms);
         ValidateSummaryFOMacroTest.run(forms);
+
+        // 5) Instruction en back-office : la reponse est retrouvee dans la multivue avec la valeur saisie,
+        //    puis l'agent l'accorde. ProcessWorkflowAction prouve l'effet : une entree « Action Accorder » de
+        //    plus dans l'historique, l'action plus proposee, la reponse a l'etat « Accordee » dans la multivue.
+        VerifyResponseRecordedMacroTest.run(forms, ResponseCheckDataSet.defaults());
+        VerifyResponseValuesMacroTest.run(forms, ResponseValuesDataSet.of("Nom de l'association", "Les Amis du Parc"));
+        OpenMultiviewMacroTest.run(forms);
+        OpenResponseDetailMacroTest.run(forms);
+        ProcessWorkflowActionMacroTest.run(forms, WorkflowProcessDataSet.of("Accorder", "Accordee"));
     }
 }
