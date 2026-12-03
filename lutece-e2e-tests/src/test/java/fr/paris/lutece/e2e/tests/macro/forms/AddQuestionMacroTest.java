@@ -150,6 +150,12 @@ public class AddQuestionMacroTest extends MacroTest {
                 fillIfPresent(page, "#file_max_size", String.valueOf(data.fileMaxSize()));
                 fillIfPresent(page, "#max_files", String.valueOf(data.maxFiles()));
             }
+            // Largeur de l'ecran de capture (libelle « Longueur de l'ecran de camera ») : obligatoire et numerique,
+            // sans valeur par defaut ; laissee vide, la creation est refusee et la question n'est pas listee.
+            case CAMERA -> fillIfPresent(page, "#width", LARGEUR_CAMERA);
+            // Nom de l'attribut de session lu par la question : obligatoire (AbstractEntryTypeSession refuse un nom
+            // vide) ; laisse vide, la creation est refusee et la question n'est pas listee.
+            case SESSION -> fillIfPresent(page, "#value", ATTRIBUT_SESSION);
             case TERMS_OF_SERVICE -> {
                 // Le type exige un texte de conditions, pose dans un editeur riche. Laisse vide,
                 // l'enregistrement est refuse et la page reste sur le formulaire de creation.
@@ -161,6 +167,16 @@ public class AddQuestionMacroTest extends MacroTest {
             }
         }
     }
+
+    /**
+     * Largeur de l'ecran de capture d'une question camera, champ obligatoire du type.
+     */
+    private static final String LARGEUR_CAMERA = "640";
+
+    /**
+     * Attribut de session lu par une question session, champ obligatoire du type (exemple donne par l'ecran).
+     */
+    private static final String ATTRIBUT_SESSION = "FORM_USER_GUID";
 
     /**
      * Texte depose dans les conditions d'utilisation, faute de quoi la question est refusee.
