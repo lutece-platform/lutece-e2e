@@ -24,8 +24,9 @@ import org.junit.jupiter.api.Test;
  * Brique macro : renommer une action d'un workflow.
  *
  * <p>Lit : {@code ctx.workflowId}, {@code ctx.actions}. Ecrit : met a jour le nom du premier
- * {@link WorkflowContext.ActionRef}. Ouvre {@code ModifyAction.jsp?id_action=ID} (id resolu depuis la
- * page ModifyWorkflow via un lien {@code a[href*='id_action=']}), remplace le champ nom puis
+ * {@link WorkflowContext.ActionRef}. Ouvre {@code ModifyAction.jsp?id_action=ID} (id resolu depuis l'onglet
+ * des actions de la page ModifyWorkflow, {@code pane=pane-actions}, via un lien {@code a[href*='id_action=']} :
+ * depuis LUT-33738 la page ne rend que l'onglet demande, celui des etats par defaut), remplace le champ nom puis
  * enregistre (les etats source/cible restent preremplis). Si l'id de l'action n'est pas resolvable
  * (ou le champ nom absent), le scenario est saute via {@link Assumptions} plutot qu'echoue / bloque.</p>
  */
@@ -46,7 +47,8 @@ public class ModifyActionMacroTest extends MacroTest {
         Page page = ctx.page;
         String newName = data.name();
 
-        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
+        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId
+            + "&pane=pane-actions");
         int idAction = resolveActionId(page, target.name);
         Assumptions.assumeTrue(idAction > 0,
             "Lien id_action introuvable pour l'action '" + target.name + "' : renommage non pilotable en l'etat");
