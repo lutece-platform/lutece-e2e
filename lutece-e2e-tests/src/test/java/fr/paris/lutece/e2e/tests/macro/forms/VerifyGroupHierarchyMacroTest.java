@@ -8,6 +8,7 @@ import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.FormDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.GroupDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.GroupTargetDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.MoveQuestionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionType;
 import fr.paris.lutece.e2e.tests.macro.data.StepDataSet;
@@ -67,7 +68,8 @@ public class VerifyGroupHierarchyMacroTest extends MacroTest {
         CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Etape unique"));
         AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, "Question a grouper"));
         CreateGroupMacroTest.run(ctx, GroupDataSet.defaults());
-        MoveQuestionIntoGroupMacroTest.run(ctx, GroupTargetDataSet.of(0, 0));
+        VerifyQuestionsListedMacroTest.run(ctx);
+        MoveQuestionMacroTest.run(ctx, MoveQuestionDataSet.toGroup(0, 0, 0));
         run(ctx, GroupTargetDataSet.of(0, 0));
     }
 }
