@@ -24,7 +24,10 @@ import org.junit.jupiter.api.Test;
  * Brique macro : supprimer une action d'un workflow.
  *
  * <p>Lit : {@code ctx.workflowId}, {@code ctx.actions}. Ecrit : retire le premier
- * {@link WorkflowContext.ActionRef} de {@code ctx.actions}. La vue {@code ConfirmRemoveAction.jsp?id_action=ID}
+ * {@link WorkflowContext.ActionRef} de {@code ctx.actions}. L'action est cherchee, puis son absence verifiee, sur
+ * l'onglet des actions de la page ModifyWorkflow ({@code pane=pane-actions}) : depuis LUT-33738 la page ne rend
+ * que l'onglet demande, celui des etats par defaut, ou aucune action n'apparait jamais. La vue
+ * {@code ConfirmRemoveAction.jsp?id_action=ID}
  * redirige vers une boite AdminMessage : on confirme via le premier {@code button[type='submit']} (ou
  * le lien direct {@code DoRemoveAction}). Si l'id de l'action n'est pas resolvable ou si aucun controle
  * de confirmation n'apparait, le scenario est saute via {@link Assumptions} plutot qu'echoue.</p>
@@ -45,7 +48,8 @@ public class RemoveActionMacroTest extends MacroTest {
         WorkflowContext.ActionRef target = ctx.actions.get(0);
         Page page = ctx.page;
 
-        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
+        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId
+            + "&pane=pane-actions");
         int idAction = resolveActionId(page, target.name);
         Assumptions.assumeTrue(idAction > 0,
             "Lien id_action introuvable pour l'action '" + target.name + "' : suppression non pilotable en l'etat");
@@ -58,7 +62,8 @@ public class RemoveActionMacroTest extends MacroTest {
         page.waitForLoadState();
 
         // Verifier que l'action a disparu de la page d'edition du workflow.
-        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
+        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId
+            + "&pane=pane-actions");
         Assertions.assertEquals(0,
             page.locator("a[href*='id_action=']")
                 .filter(new Locator.FilterOptions().setHasText(target.name)).count(),
