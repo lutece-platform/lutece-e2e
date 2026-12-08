@@ -54,6 +54,15 @@ public class FormsContext {
     /** Dernier export JSON de formulaire telecharge (null si aucun). */
     public java.nio.file.Path lastExportedJson;
 
+    /**
+     * Dernier export CSV des reponses, extrait du fichier livre par « Mes demandes de fichiers » (null si aucun).
+     * Ecrit par {@code ExportResponsesCsv}, lu par {@code VerifyCsvExport}.
+     */
+    public java.nio.file.Path lastExportedCsv;
+
+    /** Fichiers d'export produits dans « Mes demandes de fichiers » (file_id), a supprimer au nettoyage. */
+    public final List<Integer> exportFileIds = new ArrayList<>();
+
     /** Valeurs de liste (reponses possibles) creees : id_field -> id de la question qui les porte. */
     public final java.util.Map<Integer, Integer> listValueIds = new java.util.LinkedHashMap<>();
 
@@ -104,11 +113,21 @@ public class FormsContext {
         }
     }
 
-    /** Reference d'un groupe (regroupement) cree. */
+    /**
+     * Reference d'un groupe (regroupement) cree.
+     *
+     * <p>{@code id} est l'id d'affichage ({@code formDisplay.id}, carte {@code #group-<id>}, valeur du bouton
+     * d'ajout d'iteration en front office) ; {@code groupId} est l'id technique du groupe ({@code id_group} de
+     * l'ecran de modification, {@code fieldset-group_<groupId>_<k>} en front office), -1 s'il n'est pas resolu.
+     * {@code iterationMin} / {@code iterationMax} sont les bornes relues apres creation ou modification.</p>
+     */
     public static class GroupRef {
         public int id;
         public String title;
         public int stepId;
+        public int groupId = -1;
+        public int iterationMin = 1;
+        public int iterationMax = 1;
 
         public GroupRef() {}
 

@@ -1,6 +1,7 @@
 package fr.paris.lutece.e2e.tests.suites;
 
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.WorkflowContext;
 import fr.paris.lutece.e2e.tests.macro.data.*;
@@ -40,33 +41,38 @@ public class MultiviewResponsesSuite extends MacroTest {
         String suffix = newSuffix();
         login();
         WorkflowContext wf = new WorkflowContext(page, BASE_URL, suffix);
-        CreateWorkflowMacroTest.run(wf, WorkflowDataSet.defaults().withName("Traitement reponses"));
-        AddStateMacroTest.run(wf, StateDataSet.initial("Recue"));
-        AddStateMacroTest.run(wf, StateDataSet.of("Traitee"));
-        AddActionMacroTest.run(wf, ActionDataSet.of("Traiter", 0, 1));
-        ActivateWorkflowMacroTest.run(wf);
-
-        // Pont workflow -> forms
         FormsContext forms = new FormsContext(page, BASE_URL, suffix);
-        forms.workflowId = wf.workflowId;
-        forms.workflowName = wf.workflowName;
+        try {
+            CreateWorkflowMacroTest.run(wf, WorkflowDataSet.defaults().withName("Traitement reponses"));
+            AddStateMacroTest.run(wf, StateDataSet.initial("Recue"));
+            AddStateMacroTest.run(wf, StateDataSet.of("Traitee"));
+            AddActionMacroTest.run(wf, ActionDataSet.of("Traiter", 0, 1));
+            ActivateWorkflowMacroTest.run(wf);
 
-        CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Formulaire reponses"));
-        CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
-        AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question texte"));
-        AssociateWorkflowMacroTest.run(forms, WorkflowRefDataSet.of(wf.workflowName));
-        PublishFormMacroTest.run(forms, PublishDataSet.defaults());
+            // Pont workflow -> forms
+            forms.workflowId = wf.workflowId;
+            forms.workflowName = wf.workflowName;
 
-        // Une reponse est necessaire : sans elle la multivue est vide et les briques avortent.
-        // On la produit avec les briques FO publiques plutot qu'avec un helper interne au package.
-        OpenFormFOMacroTest.run(forms);
-        FillFieldFOMacroTest.run(forms, FieldValueDataSet.of("Question texte", "Reponse metier"));
-        ViewSummaryFOMacroTest.run(forms);
-        ValidateSummaryFOMacroTest.run(forms);
+            CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Formulaire reponses"));
+            CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
+            AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question texte"));
+            AssociateWorkflowMacroTest.run(forms, WorkflowRefDataSet.of(wf.workflowName));
+            PublishFormMacroTest.run(forms, PublishDataSet.defaults());
 
-        OpenMultiviewMacroTest.run(forms);
-        OpenResponseDetailMacroTest.run(forms);
-        RunWorkflowActionOnResponseMacroTest.run(forms, ResponseActionDataSet.defaults());
-        ExportResponsesMacroTest.run(forms, ExportDataSet.csv());
+            // Une reponse est necessaire : sans elle la multivue est vide et les briques avortent.
+            // On la produit avec les briques FO publiques plutot qu'avec un helper interne au package.
+            OpenFormFOMacroTest.run(forms);
+            FillFieldFOMacroTest.run(forms, FieldValueDataSet.of("Question texte", "Reponse metier"));
+            ViewSummaryFOMacroTest.run(forms);
+            ValidateSummaryFOMacroTest.run(forms);
+
+            OpenMultiviewMacroTest.run(forms);
+            OpenResponseDetailMacroTest.run(forms);
+            RunWorkflowActionOnResponseMacroTest.run(forms, ResponseActionDataSet.defaults());
+            ExportResponsesMacroTest.run(forms, ExportDataSet.csv().withState("Traitee"));
+        } finally {
+            // Nettoyage : formulaire, workflow et fichiers d'export du contexte.
+            FormsNonRegSupport.cleanup(forms, wf);
+        }
     }
 }
