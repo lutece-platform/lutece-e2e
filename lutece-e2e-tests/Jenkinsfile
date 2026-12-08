@@ -172,8 +172,9 @@ pipeline {
 
     options {
         // ContainerMacroIntegrationSuite (96 tests) prend ~30 min de tests seuls,
-        // auxquels s'ajoutent le build Maven et le pull des images (~5 min)
-        timeout(time: 60, unit: 'MINUTES')
+        // auxquels s'ajoutent le build Maven et le pull des images (~5 min) ; la suite
+        // globale depasse l'heure : 120 min laissent la marge d'un agent charge
+        timeout(time: 120, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
         disableConcurrentBuilds()
     }
