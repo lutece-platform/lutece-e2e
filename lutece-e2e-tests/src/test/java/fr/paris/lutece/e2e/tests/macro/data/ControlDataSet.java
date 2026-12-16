@@ -28,6 +28,15 @@ public record ControlDataSet(
     public static final String VALIDATEUR_VALEUR_DE_LISTE = "forms.listValueValidator";
 
     /**
+     * Validateur confrontant la reponse a une expression du referentiel regularexpression : avec
+     * « Valeur unique », le seul propose pour une question texte.
+     */
+    public static final String VALIDATEUR_EXPRESSION_REGULIERE = "forms.patternValidator";
+
+    /** Expression « Email » livree par plugin-regularexpression. */
+    public static final String EXPRESSION_EMAIL = "Email";
+
+    /**
      * Controle conditionnel : la question cible s'affiche selon la reponse de la question pilote.
      */
     public static ControlDataSet conditional(int pilotQuestionIndex, int targetQuestionIndex, String value) {
@@ -60,10 +69,13 @@ public record ControlDataSet(
     }
 
     /**
-     * Defaut conditionnel : pilote = question 0, cible = question 1.
+     * Defaut conditionnel : pilote = question 0, cible = question 1, cible affichee quand la pilote
+     * est une adresse e-mail. Une question texte n'offre pas de comparaison a une valeur libre : sans
+     * validateur designe, le formulaire retenait la premiere expression du referentiel (« Fichier
+     * JPG »), qu'aucune saisie ne satisfait.
      */
     public static ControlDataSet conditionalDefaults() {
-        return conditional(0, 1, "test");
+        return new ControlDataSet(0, 1, null, EXPRESSION_EMAIL, null, VALIDATEUR_EXPRESSION_REGULIERE);
     }
 
     /**
