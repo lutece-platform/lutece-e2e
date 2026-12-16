@@ -956,6 +956,11 @@ public final class FormsNonRegSupport {
         if (ctx == null) {
             return true;
         }
+        // Fichiers d'export du contexte : sans cela un export reussi laissait
+        // son fichier 30 jours dans « Mes demandes de fichiers ». Liste vide pour les tests qui n'exportent pas.
+        if (!ctx.exportFileIds.isEmpty()) {
+            FormsExportSupport.deleteExportFiles(ctx);
+        }
         boolean formsRemoved = removeForms(ctx);
         if (formsRemoved) {
             while (!ctx.categoryIds.isEmpty()) {

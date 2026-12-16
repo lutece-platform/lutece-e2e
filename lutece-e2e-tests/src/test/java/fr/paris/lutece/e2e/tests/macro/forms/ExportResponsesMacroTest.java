@@ -1,16 +1,20 @@
 package fr.paris.lutece.e2e.tests.macro.forms;
 
-import com.microsoft.playwright.Download;
-import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
+import fr.paris.lutece.e2e.tests.macro.Evidence;
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
-import fr.paris.lutece.e2e.tests.macro.MacroSupport;
+import fr.paris.lutece.e2e.tests.macro.FormsExportSupport;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
+import fr.paris.lutece.e2e.tests.suites.SkipIsFailureExtension;
 import fr.paris.lutece.e2e.tests.macro.data.ExportDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.IterationFieldDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.ExportableQuestionsDataSet;
+import fr.paris.lutece.e2e.tests.macro.data.CsvExportDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.FormDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.PublishDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.QuestionType;
+import fr.paris.lutece.e2e.tests.macro.data.ResponseCheckDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.StepDataSet;
 import io.qameta.allure.Param;
 import io.qameta.allure.model.Parameter;
@@ -19,18 +23,39 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Step;
 import io.qameta.allure.Story;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Brique macro : exporter les reponses depuis la multivue.
+ * Brique macro : exporter les reponses du formulaire courant depuis la multivue, en CSV ou en PDF.
  *
- * <p>Lit : rien. Ecrit : rien. Depuis la multivue, cherche un controle d'export correspondant au
- * format demande ({@code data.format()} : "CSV" / "PDF") ou un controle d'export generique. Si aucun
- * controle n'est present, saute proprement via Assumptions. Sinon declenche l'export et verifie au
- * mieux qu'un export a ete lance (telechargement produit, ou UI d'export ouverte sans erreur).</p>
+ * <p>Jusqu'au 2026-12-07 cette brique ne prouvait rien : elle cliquait le premier controle « Exporter » visible (qui
+ * n'ouvre que le menu), avalait l'echec du clic, et passait des que l'url contenait « forms » ; rejouee deux fois, elle
+ * etait verte sans produire de fichier. Elle delegue desormais au chemin prouve (signature inchangee pour les
+ * appelants) :</p>
+ * <ul>
+ *   <li>CSV : {@link ExportResponsesCsvMacroTest} (fichier nouveau et acheve dans « Mes demandes de fichiers », une
+ *   ligne par reponse listee, chacune nommant le formulaire) ;</li>
+ *   <li>PDF : meme moteur ({@link FormsExportSupport#export}, entree {@code forms.pdfExport}, description « Export des
+ *   réponses au format PDF ») ; le fichier livre est un PDF ({@code %PDF-} en tete, {@code %%EOF} en fin) ou une archive
+ *   dont chaque entree est un tel PDF ({@code PdfFileGenerator} : une archive quand il y a plusieurs fichiers ou
+ *   {@code forms.export.pdf.zip=true}). <b>Le contenu du PDF n'est pas lu</b> : il faudrait une bibliotheque
+ *   d'extraction de texte (PDFBox), absente des dependances du module ; dette inscrite dans l'inventaire ;</li>
+ *   <li>tout autre format : echec explicite.</li>
+ * </ul>
+ *
+ * <p>Le {@code standalone} CSV rend la question exportable et relit la valeur saisie dans sa cellule
+ * ({@link VerifyCsvExportMacroTest}) : sans question exportable, le CSV n'a que les colonnes communes et un export qui
+ * perdrait les reponses passerait.</p>
+ *
+ * <p>Lit : {@code ctx.formId}, {@code ctx.formTitle}. Ecrit : {@code ctx.exportFileIds} ; en CSV,
+ * {@code ctx.lastExportedCsv}.</p>
  */
 @Epic("Forms")
 @Feature("Réponses")
@@ -38,74 +63,84 @@ import org.junit.jupiter.api.Test;
 @Tag("macro")
 @Tag("forms")
 @Tag("brick")
+// Un saut d'une brique amont (Publish, OpenFormFO, ValidateSummary gardent des Assumptions) est un echec du standalone.
+@ExtendWith(SkipIsFailureExtension.class)
 public class ExportResponsesMacroTest extends MacroTest {
+
+    static final String PDF_FORMAT = "forms.pdfExport";
+    static final String PDF_DESCRIPTION = "Export des réponses au format PDF";
 
     @Step("Exporter les reponses depuis la multivue")
     public static void run(@Param(excluded = true, mode = Parameter.Mode.HIDDEN) FormsContext ctx, ExportDataSet data) {
-        Page page = ctx.page;
-        MacroSupport.navigate(ctx, MacroSupport.FORMS + "MultiviewForms.jsp");
-
-        Locator control = firstVisible(page,
-            "a:has-text('" + data.format() + "')",
-            "button:has-text('" + data.format() + "')",
-            "a:has-text('Exporter')",
-            "button:has-text('Exporter')",
-            "a:has-text('Export')",
-            "button:has-text('Export')",
-            "a[href*='export']",
-            "a[href*='Export']",
-            "button[name*='export']");
-        Assumptions.assumeTrue(control != null,
-            "aucun controle d'export present sur la multivue : flux d'export non pilotable en l'etat");
-
-        // Best-effort : on tente de capter un telechargement autour du clic. L'export peut aussi
-        // ouvrir un menu ou une page intermediaire (pas de telechargement direct) : ce n'est pas un echec.
-        Download download = null;
-        try {
-            Locator target = control;
-            download = page.waitForDownload(
-                new Page.WaitForDownloadOptions().setTimeout(10_000),
-                () -> target.click());
-        } catch (RuntimeException noDownload) {
-            // pas de telechargement direct : voir verification de repli ci-dessous
-        }
-        page.waitForLoadState();
-
-        Assertions.assertFalse(page.url().contains("AdminLogin"),
-            "La session admin ne devrait pas etre perdue pendant l'export");
-        if (download != null) {
-            String filename = download.suggestedFilename();
-            Assertions.assertNotNull(filename, "Le fichier exporte devrait avoir un nom");
-            Assertions.assertFalse(filename.isBlank(),
-                "Le nom du fichier exporte ne devrait pas etre vide");
-        } else {
-            // Repli best-effort : le controle a ete active sans erreur (menu / page d'export ouverte).
-            Assertions.assertTrue(
-                page.url().contains("forms") || page.url().contains("Forms"),
-                "L'activation du controle d'export devrait rester dans l'espace Forms (export declenche)");
+        switch (data.format()) {
+            case "CSV" -> ExportResponsesCsvMacroTest.run(ctx, data);
+            case "PDF" -> exportPdf(ctx, data);
+            default -> Assertions.fail("Format d'export non pris en charge : " + data.format() + " (CSV ou PDF)");
         }
     }
 
-    private static Locator firstVisible(Page page, String... selectors) {
-        for (String sel : selectors) {
-            Locator loc = page.locator(sel);
-            if (loc.count() > 0 && loc.first().isVisible()) {
-                return loc.first();
-            }
+    private static void exportPdf(FormsContext ctx, ExportDataSet data) {
+        FormsExportSupport.ExportedFile file = FormsExportSupport.export(ctx, PDF_FORMAT, PDF_DESCRIPTION, data.timeoutSeconds());
+        if (file.fileName().endsWith(".pdf")) {
+            assertPdf(file.fileName(), file.content());
+            return;
         }
-        return null;
+        Assertions.assertTrue(file.fileName().endsWith(".zip"), "Export PDF attendu en .pdf ou .zip ; recu : " + file.fileName());
+        Map<String, byte[]> entries = FormsExportSupport.unzip(file);
+        Evidence.texte("Entrees de l'archive " + file.fileName(), entries.keySet().toString());
+        for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+            Assertions.assertTrue(entry.getKey().endsWith(".pdf"), "Entree non PDF dans l'archive " + file.fileName() + " : " + entry.getKey());
+            assertPdf(entry.getKey(), entry.getValue());
+        }
+    }
+
+    /** Un document PDF complet : en-tete {@code %PDF-} et marque de fin {@code %%EOF} dans ses derniers octets. */
+    public static void assertPdf(String name, byte[] content) {
+        String head = new String(content, 0, Math.min(5, content.length), StandardCharsets.ISO_8859_1);
+        Assertions.assertEquals("%PDF-", head, "Le fichier " + name + " doit etre un PDF");
+        String tail = new String(content, Math.max(0, content.length - 64), Math.min(64, content.length), StandardCharsets.ISO_8859_1);
+        Assertions.assertTrue(tail.contains("%%EOF"), "Le PDF " + name + " doit etre complet (%%EOF en fin de fichier)");
     }
 
     @Test
-    @DisplayName("Exporter les reponses (auto-provisionnement + soumission FO best-effort)")
-    void standalone() {
+    @DisplayName("Exporter les reponses en CSV (auto-provisionnement + reponse FO retrouvee)")
+    void standaloneExportResponses() {
         FormsContext ctx = newLoggedInContext();
+        try {
+            provision(ctx);
+            run(ctx, ExportDataSet.defaults().withState(""));
+            VerifyCsvExportMacroTest.run(ctx, new CsvExportDataSet(List.of(QUESTION), List.of(List.of(ANSWER)), ""));
+        } finally {
+            FormsNonRegSupport.cleanup(ctx);
+        }
+    }
+
+    @Test
+    @DisplayName("Exporter les reponses en PDF (auto-provisionnement + reponse FO retrouvee)")
+    void standaloneExportResponsesPdf() {
+        FormsContext ctx = newLoggedInContext();
+        try {
+            provision(ctx);
+            run(ctx, ExportDataSet.pdf());
+        } finally {
+            FormsNonRegSupport.cleanup(ctx);
+        }
+    }
+
+    private static final String QUESTION = "Question texte";
+    private static final String ANSWER = "Reponse a exporter";
+
+    /** Formulaire a une question exportable, publie, et une reponse FO retrouvee dans la multivue. */
+    private static void provision(FormsContext ctx) {
         CreateFormMacroTest.run(ctx, FormDataSet.defaults());
         CreateStepMacroTest.run(ctx, StepDataSet.finalStep("Etape unique"));
-        AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, "Question texte"));
+        AddQuestionMacroTest.run(ctx, QuestionDataSet.of(QuestionType.TEXT, QUESTION));
+        SetQuestionsExportableMacroTest.run(ctx, ExportableQuestionsDataSet.of(QUESTION));
         PublishFormMacroTest.run(ctx, PublishDataSet.defaults());
-        // Provisionnement best-effort : une reponse pour que l'export ait de la matiere.
-        OpenMultiviewMacroTest.submitOneFoResponse(ctx);
-        run(ctx, ExportDataSet.defaults());
+        OpenFormFOMacroTest.run(ctx);
+        FillIterationFieldFOMacroTest.run(ctx, IterationFieldDataSet.outsideGroup(QUESTION, ANSWER));
+        GoToSummaryFOMacroTest.run(ctx);
+        ValidateSummaryFOMacroTest.run(ctx);
+        VerifyResponseRecordedMacroTest.run(ctx, ResponseCheckDataSet.defaults());
     }
 }

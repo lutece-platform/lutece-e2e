@@ -69,7 +69,7 @@ public class FormsNonRegVolumeSuite extends MacroTest {
             VerifyResponseRecordedMacroTest.run(forms, ResponseCheckDataSet.of(bo.count()));
             VerifyResponseValuesMacroTest.run(forms, ResponseValuesDataSet.batch(bo));
 
-            ExportResponsesMacroTest.run(forms, ExportDataSet.csv());
+            ExportResponsesMacroTest.run(forms, ExportDataSet.csv().withState(""));
         } finally {
             FormsNonRegSupport.cleanup(forms);
         }

@@ -69,7 +69,7 @@ public class FormsNonRegResponsesSuite extends MacroTest {
             OpenMultiviewMacroTest.run(forms);
             OpenResponseDetailMacroTest.run(forms);
             ProcessWorkflowActionMacroTest.run(forms, WorkflowProcessDataSet.of("Traiter", "Traite"));
-            ExportResponsesMacroTest.run(forms, ExportDataSet.csv());
+            ExportResponsesMacroTest.run(forms, ExportDataSet.csv().withState("Traite"));
         } finally {
             FormsNonRegSupport.cleanup(forms, wf);
         }
