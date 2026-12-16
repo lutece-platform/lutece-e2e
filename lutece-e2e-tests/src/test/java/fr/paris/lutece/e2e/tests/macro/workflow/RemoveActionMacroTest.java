@@ -8,6 +8,7 @@ import fr.paris.lutece.e2e.tests.macro.WorkflowSupport;
 import fr.paris.lutece.e2e.tests.macro.data.ActionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.StateDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.WorkflowDataSet;
+import fr.paris.lutece.e2e.tests.suites.SkipIsFailureExtension;
 import io.qameta.allure.Param;
 import io.qameta.allure.model.Parameter;
 import io.qameta.allure.Epic;
@@ -15,19 +16,20 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Step;
 import io.qameta.allure.Story;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * Brique macro : supprimer une action d'un workflow.
  *
  * <p>Lit : {@code ctx.workflowId}, {@code ctx.actions}. Ecrit : retire le premier
- * {@link WorkflowContext.ActionRef} de {@code ctx.actions}. La vue {@code ConfirmRemoveAction.jsp?id_action=ID}
- * redirige vers une boite AdminMessage : on confirme via le premier {@code button[type='submit']} (ou
- * le lien direct {@code DoRemoveAction}). Si l'id de l'action n'est pas resolvable ou si aucun controle
- * de confirmation n'apparait, le scenario est saute via {@link Assumptions} plutot qu'echoue.</p>
+ * {@link WorkflowContext.ActionRef} de {@code ctx.actions}. Resout l'id de l'action par son nom dans
+ * l'onglet Actions de la fiche du workflow ; la vue {@code ConfirmRemoveAction.jsp?id_action=ID} redirige
+ * vers une boite AdminMessage dont on soumet le formulaire {@code DoRemoveAction} de cet id. Effet
+ * verifie : l'onglet Actions, affiche, ne porte plus aucun lien de cet id. Une action introuvable ou une
+ * confirmation absente est un echec.</p>
  */
 @Epic("Workflow")
 @Feature("Cycle de vie du workflow")
@@ -35,6 +37,8 @@ import org.junit.jupiter.api.Test;
 @Tag("macro")
 @Tag("workflow")
 @Tag("brick")
+// Un saut d'une brique amont (creation du workflow, des etats, de l'action) est un echec du standalone.
+@ExtendWith(SkipIsFailureExtension.class)
 public class RemoveActionMacroTest extends MacroTest {
 
     @Step("Supprimer l'action")
@@ -46,53 +50,26 @@ public class RemoveActionMacroTest extends MacroTest {
         Page page = ctx.page;
 
         WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
-        int idAction = resolveActionId(page, target.name);
-        Assumptions.assumeTrue(idAction > 0,
-            "Lien id_action introuvable pour l'action '" + target.name + "' : suppression non pilotable en l'etat");
+        WorkflowSupport.ouvrirOngletActions(page);
+        int idAction = WorkflowSupport.idActionNommee(page, target.name);
+        Assertions.assertTrue(idAction > 0,
+            "L'action '" + target.name + "' devrait figurer dans l'onglet Actions du workflow " + ctx.workflowId);
 
-        // Page de confirmation AdminMessage : confirmer via le premier bouton submit ou le lien DoRemoveAction.
+        // Boite AdminMessage : soumettre le formulaire de suppression de CETTE action (pas un refus).
         WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ConfirmRemoveAction.jsp?id_action=" + idAction);
-        boolean confirmed = confirmRemoval(page);
-        Assumptions.assumeTrue(confirmed,
-            "Bouton/lien de confirmation absent pour l'action '" + target.name + "' : scenario ignore");
+        Locator confirmation = page.locator("form[action*='DoRemoveAction'][action*='id_action=" + idAction + "&']");
+        Assertions.assertEquals(1, confirmation.count(),
+            "Formulaire de confirmation DoRemoveAction attendu pour l'action " + idAction + " ; url: " + page.url());
+        confirmation.locator("button[type='submit']").first().click();
         page.waitForLoadState();
 
-        // Verifier que l'action a disparu de la page d'edition du workflow.
+        // Effet : l'onglet Actions, bien affiche, ne porte plus de lien vers cet id.
         WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
-        Assertions.assertEquals(0,
-            page.locator("a[href*='id_action=']")
-                .filter(new Locator.FilterOptions().setHasText(target.name)).count(),
-            "L'action '" + target.name + "' ne devrait plus apparaitre apres suppression");
+        WorkflowSupport.ouvrirOngletActions(page);
+        Assertions.assertEquals(0, WorkflowSupport.liensAction(page, idAction).count(),
+            "L'action " + idAction + " ('" + target.name + "') ne devrait plus apparaitre apres suppression");
 
         ctx.actions.remove(target);
-    }
-
-    /** Resout id_action via le lien portant le nom de l'action cible. Retourne -1 si absent. */
-    private static int resolveActionId(Page page, String actionName) {
-        Locator link = page.locator("a[href*='id_action=']")
-            .filter(new Locator.FilterOptions().setHasText(actionName)).first();
-        if (link.count() == 0) {
-            return -1;
-        }
-        String href = link.getAttribute("href");
-        if (href == null || !href.contains("id_action=")) {
-            return -1;
-        }
-        return Integer.parseInt(href.split("id_action=")[1].split("&")[0].split("#")[0]);
-    }
-
-    private static boolean confirmRemoval(Page page) {
-        Locator submit = page.locator("button[type='submit']");
-        if (submit.count() > 0 && submit.first().isVisible()) {
-            submit.first().click();
-            return true;
-        }
-        Locator direct = page.locator("a[href*='DoRemoveAction']");
-        if (direct.count() > 0 && direct.first().isVisible()) {
-            direct.first().click();
-            return true;
-        }
-        return false;
     }
 
     @Test

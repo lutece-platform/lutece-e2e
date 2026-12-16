@@ -8,6 +8,7 @@ import fr.paris.lutece.e2e.tests.macro.WorkflowSupport;
 import fr.paris.lutece.e2e.tests.macro.data.ActionDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.StateDataSet;
 import fr.paris.lutece.e2e.tests.macro.data.WorkflowDataSet;
+import fr.paris.lutece.e2e.tests.suites.SkipIsFailureExtension;
 import io.qameta.allure.Param;
 import io.qameta.allure.model.Parameter;
 import io.qameta.allure.Epic;
@@ -15,19 +16,19 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Step;
 import io.qameta.allure.Story;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * Brique macro : renommer une action d'un workflow.
  *
  * <p>Lit : {@code ctx.workflowId}, {@code ctx.actions}. Ecrit : met a jour le nom du premier
- * {@link WorkflowContext.ActionRef}. Ouvre {@code ModifyAction.jsp?id_action=ID} (id resolu depuis la
- * page ModifyWorkflow via un lien {@code a[href*='id_action=']}), remplace le champ nom puis
- * enregistre (les etats source/cible restent preremplis). Si l'id de l'action n'est pas resolvable
- * (ou le champ nom absent), le scenario est saute via {@link Assumptions} plutot qu'echoue / bloque.</p>
+ * {@link WorkflowContext.ActionRef}. Resout l'id de l'action par son nom dans l'onglet Actions de la
+ * fiche du workflow, ouvre {@code ModifyAction.jsp?id_action=ID}, remplace le champ nom puis enregistre
+ * (les etats source/cible restent preremplis). Effet verifie : le lien de cet id porte le nouveau nom
+ * dans l'onglet Actions. Une action introuvable ou un champ nom absent est un echec.</p>
  */
 @Epic("Workflow")
 @Feature("Cycle de vie du workflow")
@@ -35,6 +36,8 @@ import org.junit.jupiter.api.Test;
 @Tag("macro")
 @Tag("workflow")
 @Tag("brick")
+// Un saut d'une brique amont (creation du workflow, des etats, de l'action) est un echec du standalone.
+@ExtendWith(SkipIsFailureExtension.class)
 public class ModifyActionMacroTest extends MacroTest {
 
     @Step("Renommer l'action")
@@ -47,14 +50,15 @@ public class ModifyActionMacroTest extends MacroTest {
         String newName = data.name();
 
         WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
-        int idAction = resolveActionId(page, target.name);
-        Assumptions.assumeTrue(idAction > 0,
-            "Lien id_action introuvable pour l'action '" + target.name + "' : renommage non pilotable en l'etat");
+        WorkflowSupport.ouvrirOngletActions(page);
+        int idAction = WorkflowSupport.idActionNommee(page, target.name);
+        Assertions.assertTrue(idAction > 0,
+            "L'action '" + target.name + "' devrait figurer dans l'onglet Actions du workflow " + ctx.workflowId);
 
         WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyAction.jsp?id_action=" + idAction);
         Locator nameInput = page.locator("input[name='name']");
-        Assumptions.assumeTrue(nameInput.count() > 0 && nameInput.first().isVisible(),
-            "Champ nom introuvable sur ModifyAction.jsp : renommage non pilotable en l'etat");
+        Assertions.assertTrue(nameInput.count() > 0 && nameInput.first().isVisible(),
+            "Champ nom attendu sur ModifyAction.jsp?id_action=" + idAction);
         nameInput.first().fill(newName);
         // Bouton submit name='save' (title + icone, pas de texte "Enregistrer").
         page.locator("button[name='save']").first().click();
@@ -65,25 +69,13 @@ public class ModifyActionMacroTest extends MacroTest {
         Assertions.assertFalse(page.url().contains("ModifyAction.jsp"),
             "Le renommage de l'action aurait du rediriger hors de ModifyAction ; url: " + page.url());
 
-        target.name = newName;
-    }
+        // Effet : l'action porte son nouveau nom dans l'onglet Actions du workflow.
+        WorkflowSupport.navigate(ctx, WorkflowSupport.WF + "ModifyWorkflow.jsp?id_workflow=" + ctx.workflowId);
+        WorkflowSupport.ouvrirOngletActions(page);
+        Assertions.assertEquals(idAction, WorkflowSupport.idActionNommee(page, newName),
+            "L'action " + idAction + " devrait apparaitre sous le nom '" + newName + "' dans l'onglet Actions");
 
-    /**
-     * Resout id_action en privilegiant le lien portant le nom de l'action, sinon le premier lien id_action.
-     * Retourne -1 si aucun lien exploitable n'est present.
-     */
-    private static int resolveActionId(Page page, String actionName) {
-        Locator named = page.locator("a[href*='id_action=']")
-            .filter(new Locator.FilterOptions().setHasText(actionName)).first();
-        Locator link = named.count() > 0 ? named : page.locator("a[href*='id_action=']").first();
-        if (link.count() == 0) {
-            return -1;
-        }
-        String href = link.getAttribute("href");
-        if (href == null || !href.contains("id_action=")) {
-            return -1;
-        }
-        return Integer.parseInt(href.split("id_action=")[1].split("&")[0].split("#")[0]);
+        target.name = newName;
     }
 
     private static void dismissAdminMessage(Page page) {
