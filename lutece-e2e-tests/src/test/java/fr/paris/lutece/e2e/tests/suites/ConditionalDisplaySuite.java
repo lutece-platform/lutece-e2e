@@ -1,6 +1,7 @@
 package fr.paris.lutece.e2e.tests.suites;
 
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.*;
 import fr.paris.lutece.e2e.tests.macro.forms.*;
@@ -11,12 +12,15 @@ import io.qameta.allure.SeverityLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * Affichage conditionnel en front-office (ref documentaire : MFC-01).
  *
- * <p>La revelation cote FO est sensible a la version du plugin forms : cette suite peut se
- *  * terminer en {@code skipped} sur certaines images. Un skip signifie ici « scenario non joue ».</p> *
+ * <p>Une question texte n'offre que des controles « Expression reguliere » et « Valeur unique » : la
+ * condition affiche la cible quand la pilote est une adresse e-mail (expression « Email » du
+ * referentiel). La suite verifie d'abord qu'une saisie non conforme laisse la cible masquee, puis
+ * qu'une adresse l'affiche. Avec {@code SkipIsFailureExtension}, un saut de brique est un echec.</p>
  * <p>Execution :</p>
  * <pre>
  *   mvn -o test -pl lutece-e2e-tests \
@@ -29,6 +33,7 @@ import org.junit.jupiter.api.Test;
 @Tag("macro")
 @Tag("suite")
 @DisplayName("MFC-01 : affichage conditionnel")
+@ExtendWith(SkipIsFailureExtension.class)
 public class ConditionalDisplaySuite extends MacroTest {
 
     @Test
@@ -38,12 +43,17 @@ public class ConditionalDisplaySuite extends MacroTest {
         String suffix = newSuffix();
         login();
         FormsContext forms = new FormsContext(page, BASE_URL, suffix);
-        CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Affichage conditionnel"));
-        CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
-        AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question pilote"));
-        AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question cible"));
-        AddConditionalControlMacroTest.run(forms, ControlDataSet.conditionalDefaults());
-        PublishFormMacroTest.run(forms, PublishDataSet.defaults());
-        VerifyConditionalDisplayFOMacroTest.run(forms, ConditionalCheckDataSet.defaults());
+        try {
+            CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Affichage conditionnel"));
+            CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
+            AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question pilote"));
+            AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question cible"));
+            AddConditionalControlMacroTest.run(forms, ControlDataSet.conditionalDefaults());
+            PublishFormMacroTest.run(forms, PublishDataSet.defaults());
+            VerifyConditionalDisplayFOMacroTest.run(forms, ConditionalCheckDataSet.nonDeclenchant());
+            VerifyConditionalDisplayFOMacroTest.run(forms, ConditionalCheckDataSet.defaults());
+        } finally {
+            FormsNonRegSupport.cleanup(forms);
+        }
     }
 }
