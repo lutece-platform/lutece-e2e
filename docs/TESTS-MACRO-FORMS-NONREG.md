@@ -374,9 +374,9 @@ Seconde revue adversariale du 2026-10-30 (corrections 3 à 5, lecture seule, con
   `compositesOfStep` apparie dans tout le document à partir du premier champ caché (titres `h4` portant `.searchable` et
   cartes de groupe seulement), un contenu manquant ou en trop reste un échec ; garde-fou permanent : standalone de la
   nouvelle brique `MoveGroup`, qui construit ce cas et compare toute la structure relue ;
-- hors périmètre (briques suivies, non modifiées) : `RunWorkflowActionOnResponse`, `DemandeSubventionSuite`,
-  `FormWithWorkflowSuite`, `MultiviewResponsesSuite` laissent aussi leur workflow ; contrôles de validation (`+controle`)
-  encore comparés par leur seule présence.
+- hors périmètre (briques suivies, non modifiées) : `RunWorkflowActionOnResponse`, `FormWithWorkflowSuite`,
+  `MultiviewResponsesSuite` laissent aussi leur workflow (`DemandeSubventionSuite` le supprime depuis le 2026-12-16) ;
+  contrôles de validation (`+controle`) encore comparés par leur seule présence.
 
 Refus non couverts : suppression d'une question portant une condition (le nombre maximal de réponses atteint est
 couvert depuis le 2026-11-09).
