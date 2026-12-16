@@ -187,7 +187,8 @@ Durée : environ 2 minutes.
   `IterationSuite`, `FormsNonRegResponsesSuite`, `FormsNonRegVolumeSuite`, `FormsDeontologieSuite`,
   `FormsNonRegDynamicFOSuite` et `RemoveIterationFOMacroTest`.
 - `MultiviewResponsesSuite` reste sautée, comme avant ce lot : l'action « Valider » est absente
-  (`RunWorkflowActionOnResponseMacroTest:91`), avant l'export.
+  (`RunWorkflowActionOnResponseMacroTest:91`), avant l'export. Levé le 2026-12-16 : la suite déclenche l'action
+  « Traiter » qu'elle crée, via `ProcessWorkflowActionMacroTest`, et joue l'export jusqu'au bout.
 
 Chaque assertion d'effet a été appelée sur un état sans l'effet, et toutes ont échoué avec un message lisible. Parmi
 ces contre-épreuves :
@@ -226,6 +227,7 @@ Dette :
 - **`AddIterationFOMacroTest`** : `run(ctx)` reste sans dataset.
 - **`RemoveIterationFOMacroTest` et `FillFieldFOMacroTest`** gardent leurs `Assumptions`. Ce flux ne les utilise
   plus.
-- **`MultiviewResponsesSuite`** n'a pas `SkipIsFailureExtension`, et son saut préexistant reste « skipped ».
+- **`MultiviewResponsesSuite`** n'a pas `SkipIsFailureExtension`, et son saut préexistant reste « skipped ». Levé le
+  2026-12-16 : la suite porte l'extension et ne saute plus.
 - **Le libellé Allure de `MoveQuestionMacroTest`** (« Deplacer la question N vers l'etape 0 ») ne nomme pas le groupe
   d'arrivée.
