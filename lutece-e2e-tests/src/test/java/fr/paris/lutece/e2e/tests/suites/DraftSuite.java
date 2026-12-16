@@ -1,6 +1,7 @@
 package fr.paris.lutece.e2e.tests.suites;
 
 import fr.paris.lutece.e2e.tests.macro.FormsContext;
+import fr.paris.lutece.e2e.tests.macro.FormsNonRegSupport;
 import fr.paris.lutece.e2e.tests.macro.MacroTest;
 import fr.paris.lutece.e2e.tests.macro.data.*;
 import fr.paris.lutece.e2e.tests.macro.forms.*;
@@ -11,14 +12,15 @@ import io.qameta.allure.SeverityLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * Sauvegarde et reprise d'un brouillon (ref documentaire : MFS-02).
  *
- * <p>{@code FormOptionsDataSet.defaults()} active l'option « Sauvegarde » : sans elle, la brique
- *  * de brouillon ne trouve aucun controle en FO et avorte la suite.</p>
- * <p>La brique {@code SaveDraftFO} realise elle-meme l'ouverture FO, la saisie, la sauvegarde et
- *  * la relecture apres rechargement.</p> *
+ * <p>{@code FormOptionsDataSet.defaults()} active l'option « Sauvegarde ». Forms ne propose le
+ * brouillon qu'a un usager connecte ({@code user??} dans {@code view_step.html}) : la suite cree un
+ * usager front-office, le connecte, sauvegarde une saisie, verifie qu'elle n'est pas restituee a
+ * un visiteur deconnecte, puis qu'elle l'est apres reconnexion.</p>
  * <p>Execution :</p>
  * <pre>
  *   mvn -o test -pl lutece-e2e-tests \
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Test;
 @Tag("macro")
 @Tag("suite")
 @DisplayName("MFS-02 : brouillon")
+@ExtendWith(SkipIsFailureExtension.class)
 public class DraftSuite extends MacroTest {
 
     @Test
@@ -40,11 +43,24 @@ public class DraftSuite extends MacroTest {
         String suffix = newSuffix();
         login();
         FormsContext forms = new FormsContext(page, BASE_URL, suffix);
-        CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Formulaire brouillon"));
-        CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
-        AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question brouillon"));
-        ConfigureFormOptionsMacroTest.run(forms, FormOptionsDataSet.defaults());
-        PublishFormMacroTest.run(forms, PublishDataSet.defaults());
-        SaveDraftFOMacroTest.run(forms);
+        try {
+            CreateFrontUserBOMacroTest.run(forms, FrontUserDataSet.defaults());
+            CreateFormMacroTest.run(forms, FormDataSet.defaults().withTitle("Formulaire brouillon"));
+            CreateStepMacroTest.run(forms, StepDataSet.finalStep("Etape unique"));
+            AddQuestionMacroTest.run(forms, QuestionDataSet.of(QuestionType.TEXT, "Question brouillon"));
+            ConfigureFormOptionsMacroTest.run(forms, FormOptionsDataSet.defaults());
+            PublishFormMacroTest.run(forms, PublishDataSet.defaults());
+
+            BackupValueDataSet brouillon = BackupValueDataSet.of(0, "Brouillon");
+            LoginFrontUserFOMacroTest.run(forms, FrontUserDataSet.defaults());
+            OpenFormFOMacroTest.run(forms);
+            SaveBackupFOMacroTest.run(forms, brouillon);
+            LogoutFrontUserFOMacroTest.run(forms);
+            VerifyBackupFOMacroTest.run(forms, brouillon.absent());
+            LoginFrontUserFOMacroTest.run(forms, FrontUserDataSet.defaults());
+            VerifyBackupFOMacroTest.run(forms, brouillon);
+        } finally {
+            FormsNonRegSupport.cleanup(forms);
+        }
     }
 }
