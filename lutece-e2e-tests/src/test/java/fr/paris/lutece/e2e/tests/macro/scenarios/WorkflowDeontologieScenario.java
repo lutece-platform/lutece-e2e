@@ -95,6 +95,13 @@ public final class WorkflowDeontologieScenario {
 
     public static final String EXPEDITEUR_NOTIFICATION = "CDVP";
 
+    /**
+     * Statut generique de la demande porte par la notification de complement : « A completer ».
+     * La liste en donne l'identifiant {@code EnumGenericStatus.TOCOMPLETE} de library-grubusiness,
+     * stable d'un site a l'autre, la ou le libelle depend de la langue.
+     */
+    public static final String STATUT_GENERIQUE_COMPLEMENT = "13";
+
     public static final String MESSAGE_NOTIFICATION =
         "Votre declaration est en cours d'instruction par le secretariat de la commission.";
 
@@ -283,7 +290,8 @@ public final class WorkflowDeontologieScenario {
      *
      * <p>Le fournisseur de donnees doit etre enregistre avant que les canaux ne deviennent
      * proposables, et la famille de signets activee dans la configuration avancee avant que le
-     * message puisse s'y referer.</p>
+     * message puisse s'y referer. Le statut generique de la demande, commun a tous les canaux, est
+     * obligatoire depuis workflow-notifygru 3.1.0 : sans lui, l'enregistrement final est refuse.</p>
      *
      * @return le parametrage correspondant
      */
@@ -291,6 +299,7 @@ public final class WorkflowDeontologieScenario {
         return TaskConfigDataSet.vide()
             .selectionLibelle("list_provider", "Forms")
             .enregistrer()
+            .selection("generic_status", STATUT_GENERIQUE_COMPLEMENT)
             .avance()
             .case_("marker_providers", "workflow-forms.resubmitFormResponseMarkerProvider")
             .case_("marker_providers", "workflow-notifygru.commentMarkerProvider")

@@ -69,6 +69,16 @@ public final class WorkflowInstructionScenario {
 
     public static final String NOTIF_CORRECTION = "Corrigez votre saisie";
 
+    /**
+     * Statuts generiques de la demande portes par les notifications : « En cours » a la prise en
+     * charge, « A completer » quand l'usager est invite a reprendre son dossier. La liste en donne
+     * les identifiants {@code EnumGenericStatus} de library-grubusiness, stables d'un site a
+     * l'autre, la ou les libelles dependent de la langue.
+     */
+    public static final String STATUT_GENERIQUE_EN_COURS = "11";
+
+    public static final String STATUT_GENERIQUE_A_COMPLETER = "13";
+
 
     public static final String SIGNET_COMPLEMENT = "${complete_form_url!}";
 
@@ -160,12 +170,15 @@ public final class WorkflowInstructionScenario {
 
         // La notification se parametre en deux temps : le fournisseur de donnees doit etre
         // enregistre avant que les canaux ne deviennent proposables. Le canal « agent » est celui
-        // dont le contenu se retrouve dans l'historique de la reponse, donc observable.
+        // dont le contenu se retrouve dans l'historique de la reponse, donc observable. Le statut
+        // generique de la demande, commun a tous les canaux, est obligatoire depuis
+        // workflow-notifygru 3.1.0 : sans lui, l'enregistrement final est refuse.
         AddTaskToActionMacroTest.run(wf, TaskDataSet.sur("taskNotifyGru", ACTION_PRISE_EN_CHARGE));
         ConfigureTaskMacroTest.run(wf, "taskNotifyGru", TaskConfigDataSet.vide()
             .selectionLibelle("list_provider", "Forms")
             .case_("marker_providers", "workflow-notifygru.commentMarkerProvider")
             .enregistrer()
+            .selection("generic_status", STATUT_GENERIQUE_EN_COURS)
             .selection("added_notification_config", "agent")
             .appliquer("AddNotificationConfig")
             .texte("status_text_agent", ETAT_INSTRUCTION)
@@ -233,7 +246,8 @@ public final class WorkflowInstructionScenario {
      * proposables, et la famille de signets activee dans la configuration avancee avant que le
      * message puisse s'y referer. Les deux canaux sont poses : la vue agent, dont le contenu se
      * retrouve dans l'historique de la reponse et qu'un test peut donc observer, et le courriel,
-     * qui porte l'adresse de retour de l'usager.</p>
+     * qui porte l'adresse de retour de l'usager. Le statut generique de la demande, obligatoire,
+     * dit que le dossier est a completer.</p>
      *
      * <p><b>Prerequis du site.</b> Les signets d'adresse de retour ne sont calculables que si le
      * site sait quelle est son URL publique. Selon {@code workflow-forms.base_url.use_property},
@@ -252,6 +266,7 @@ public final class WorkflowInstructionScenario {
         return TaskConfigDataSet.vide()
             .selectionLibelle("list_provider", "Forms")
             .enregistrer()
+            .selection("generic_status", STATUT_GENERIQUE_A_COMPLETER)
             .avance()
             .case_("marker_providers", famille)
             .appliquer("saveAdvancedConfig")
